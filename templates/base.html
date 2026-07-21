@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}SentinelAI{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+{% block head %}{% endblock %}
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <a href="/" class="brand">
+        <span class="brand-icon">◈</span>
+        <span class="brand-name">Sentinel<span class="accent">AI</span></span>
+      </a>
+      <button class="collapse-btn" id="collapse-btn" title="Toggle sidebar">◀</button>
+    </div>
+    <nav class="nav">
+      <div class="nav-section-label">Analysis</div>
+      <a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">
+        <span class="nav-icon">🛡</span>
+        <span class="nav-link-label">Threat Scanner</span>
+      </a>
+      <a href="/website" class="nav-link {% if request.path == '/website' %}active{% endif %}">
+        <span class="nav-icon">🌐</span>
+        <span class="nav-link-label">Website Analyzer</span>
+      </a>
+      <a href="/password" class="nav-link {% if request.path == '/password' %}active{% endif %}">
+        <span class="nav-icon">🔑</span>
+        <span class="nav-link-label">Password Tools</span>
+      </a>
+      <div class="nav-section-label">Insights</div>
+      <a href="/dashboard" class="nav-link {% if request.path == '/dashboard' %}active{% endif %}">
+        <span class="nav-icon">📊</span>
+        <span class="nav-link-label">Dashboard</span>
+      </a>
+      <hr class="nav-divider">
+      <div class="nav-section-label">Management</div>
+      <a href="/history" class="nav-link {% if request.path == '/history' %}active{% endif %}">
+        <span class="nav-icon">📋</span>
+        <span class="nav-link-label">Scan History</span>
+      </a>
+      <a href="/reports" class="nav-link {% if request.path == '/reports' %}active{% endif %}">
+        <span class="nav-icon">📄</span>
+        <span class="nav-link-label">Reports</span>
+      </a>
+      <a href="/alerts" class="nav-link {% if request.path == '/alerts' %}active{% endif %}">
+        <span class="nav-icon">🔔</span>
+        <span class="nav-link-label">Alerts</span>
+      </a>
+      <hr class="nav-divider">
+      <div class="nav-section-label">Developer</div>
+      <a href="/api" class="nav-link {% if request.path == '/api' %}active{% endif %}">
+        <span class="nav-icon">🔌</span>
+        <span class="nav-link-label">API Access</span>
+      </a>
+      <a href="/settings" class="nav-link {% if request.path == '/settings' %}active{% endif %}">
+        <span class="nav-icon">⚙️</span>
+        <span class="nav-link-label">Settings</span>
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <button id="theme-toggle" class="theme-toggle">
+        <span class="theme-toggle-icon">🌓</span>
+        <span>Toggle Theme</span>
+      </button>
+      <p class="offline-badge">● Fully offline &amp; free</p>
+    </div>
+  </aside>
+  <div class="main-area">
+    <header class="topbar">
+      <h2>{% block topbar_title %}SentinelAI{% endblock %}</h2>
+      <div class="top-actions">
+        <button class="top-btn" title="Notifications">🔔</button>
+        <button class="top-btn" title="Settings" onclick="window.location.href='/settings'">⚙️</button>
+      </div>
+    </header>
+    <main class="main-content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+<div class="toast-container" id="toast-container"></div>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

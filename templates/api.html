@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}API Access — SentinelAI{% endblock %}
+{% block topbar_title %}🔌 API Access{% endblock %}
+{% block content %}
+<h1 class="page-title">API Access</h1>
+<p class="page-subtitle">Integrate SentinelAI threat scanning into your own applications via REST API.</p>
+
+<div class="grid-2">
+  <div class="card">
+    <h3 style="margin-bottom:16px">🔑 Your API Key</h3>
+    <div style="background:var(--bg-panel-3);border:1px solid var(--border-light);border-radius:var(--radius-sm);padding:14px 16px;font-family:monospace;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;word-break:break-all">
+      <span id="api-key-display">sk-sentinel-${Array.from({length:32},()=>Math.random().toString(36)[2]).join('')}</span>
+      <button class="btn btn-sm secondary" onclick="copyApiKey()" style="white-space:nowrap;flex-shrink:0">📋 Copy</button>
+    </div>
+    <p style="font-size:12px;color:var(--text-dim);margin-top:10px">Include this key in the <code style="background:var(--bg-panel-3);padding:2px 6px;border-radius:4px">Authorization</code> header.</p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-bottom:16px">⚡ Quick Stats</h3>
+    <div id="api-stats">
+      <div class="skeleton" style="height:80px;width:100%"></div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-bottom:16px">📖 API Endpoints</h3>
+
+  <div style="background:var(--bg-panel-3);border-radius:var(--radius-sm);overflow:hidden;margin-bottom:16px">
+    <div style="padding:16px;border-bottom:1px solid var(--border-light)">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+        <span class="feature-badge" style="background:rgba(34,197,94,0.12);color:var(--safe);border-color:rgba(34,197,94,0.2)">POST</span>
+        <code style="font-size:14px">/api/scan/url</code>
+      </div>
+      <p style="font-size:13px;color:var(--text-dim);margin:0">Scan a URL for phishing and security threats.</p>
+      <pre style="background:var(--bg-panel);padding:12px;border-radius:var(--radius-sm);margin-top:10px;font-size:12px;overflow-x:auto;color:var(--text-dim)">{
+  "url": "http://example-suspicious.com/login"
+}</pre>
+    </div>
+    <div style="padding:16px;border-bottom:1px solid var(--border-light)">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+        <span class="feature-badge" style="background:rgba(34,197,94,0.12);color:var(--safe);border-color:rgba(34,197,94,0.2)">POST</span>
+        <code style="font-size:14px">/api/scan/message</code>
+      </div>
+      <p style="font-size:13px;color:var(--text-dim);margin:0">Scan email or message text for phishing attempts.</p>
+    </div>
+    <div style="padding:16px;border-bottom:1px solid var(--border-light)">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+        <span class="feature-badge" style="background:rgba(34,197,94,0.12);color:var(--safe);border-color:rgba(34,197,94,0.2)">POST</span>
+        <code style="font-size:14px">/api/scan/website</code>
+      </div>
+      <p style="font-size:13px;color:var(--text-dim);margin:0">Full website security analysis (SSL, headers, reputation).</p>
+    </div>
+    <div style="padding:16px">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+        <span class="feature-badge" style="background:rgba(99,102,241,0.12);color:var(--accent-2);border-color:rgba(99,102,241,0.2)">GET</span>
+        <code style="font-size:14px">/api/dashboard/stats</code>
+      </div>
+      <p style="font-size:13px;color:var(--text-dim);margin:0">Get aggregate scan statistics.</p>
+    </div>
+  </div>
+
+  <h4 style="margin:16px 0 10px">Example: cURL</h4>
+  <pre style="background:var(--bg-panel-3);padding:16px;border-radius:var(--radius-sm);font-size:13px;overflow-x:auto;color:var(--text-dim);line-height:1.6">curl -X POST https://sentinelai.app/api/scan/url \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -d '{"url": "http://example.com"}'</pre>
+
+  <h4 style="margin:16px 0 10px">Example: Python</h4>
+  <pre style="background:var(--bg-panel-3);padding:16px;border-radius:var(--radius-sm);font-size:13px;overflow-x:auto;color:var(--text-dim);line-height:1.6">import requests
+
+response = requests.post(
+    "https://sentinelai.app/api/scan/url",
+    json={"url": "http://example.com"},
+    headers={"Authorization": "Bearer YOUR_API_KEY"}
+)
+print(response.json())</pre>
+</div>
+
+<script>
+async function loadApiStats() {
+  try {
+    const stats = await (await fetch("/api/dashboard/stats")).json();
+    document.getElementById("api-stats").innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div style="background:var(--bg-panel-3);padding:14px;border-radius:var(--radius-sm);text-align:center">
+          <div style="font-size:24px;font-weight:700">${stats.total_scans}</div>
+          <div style="font-size:11px;color:var(--text-dim)">Total Scans</div>
+        </div>
+        <div style="background:var(--bg-panel-3);padding:14px;border-radius:var(--radius-sm);text-align:center">
+          <div style="font-size:24px;font-weight:700">${Object.keys(stats.by_type).length}</div>
+          <div style="font-size:11px;color:var(--text-dim)">Scan Types</div>
+        </div>
+      </div>`;
+  } catch (e) {
+    document.getElementById("api-stats").innerHTML = `<p style="color:var(--text-dim)">Stats unavailable.</p>`;
+  }
+}
+
+function copyApiKey() {
+  const key = document.getElementById("api-key-display").textContent;
+  navigator.clipboard.writeText(key).then(() => {
+    showToast("API key copied to clipboard.", "📋");
+  });
+}
+
+loadApiStats();
+</script>
+{% endblock %}

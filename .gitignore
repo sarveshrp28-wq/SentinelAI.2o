@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.env
+*.env
+
+# Node
+node_modules/
+frontend/node_modules/
+
+# Packages
+*.egg-info/
+*.egg
+
+# VS Code
+.vscode/
+
+# Build / dist
+build/
+dist/
+*.egg-info/
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}Website Analyzer — SentinelAI{% endblock %}
+{% block topbar_title %}🌐 Website Security Analyzer{% endblock %}
+{% block content %}
+<div class="scan-grid">
+  <div class="card scanner-card">
+    <h2>Analyze a Website</h2>
+    <input type="text" id="site-input" placeholder="Enter website URL...">
+    <button class="btn primary" id="site-scan-btn">Analyze Now</button>
+    <div class="scan-status hidden" id="scan-status">
+      <div class="spinner"></div>
+      <span id="scan-text">Analyzing website...</span>
+    </div>
+  </div>
+
+  <div class="result-panel" id="result" style="display:none"></div>
+
+  <div class="card" id="result-placeholder" style="text-align:center;padding:30px 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:260px">
+    <div style="font-size:40px;margin-bottom:12px">🌐</div>
+    <h3 style="color:var(--text-dim);margin-bottom:6px">No Analysis Yet</h3>
+    <p style="font-size:14px">Enter a website URL on the left and click "Analyze Now" to see security results here.</p>
+  </div>
+</div>
+
+<script>
+const statusBox = document.getElementById("scan-status");
+const statusText = document.getElementById("scan-text");
+const resultBox = document.getElementById("result");
+const placeholder = document.getElementById("result-placeholder");
+
+const scanSteps = [
+  "Resolving domain...",
+  "Checking SSL certificate...",
+  "Auditing security headers...",
+  "Generating report..."
+];
+
+document.getElementById("site-scan-btn").addEventListener("click", async () => {
+  const url = document.getElementById("site-input").value.trim();
+  if (!url) return;
+
+  statusBox.classList.remove("hidden");
+  let stepIdx = 0;
+  const stepInterval = setInterval(() => {
+    if (stepIdx < scanSteps.length) {
+      statusText.textContent = scanSteps[stepIdx];
+      stepIdx++;
+    }
+  }, 600);
+
+  try {
+    const data = await postJSON("/api/scan/website", { url });
+    clearInterval(stepInterval);
+    statusText.textContent = "Analysis complete ✓";
+    placeholder.style.display = "none";
+    resultBox.style.display = "block";
+    renderResult(data);
+  } catch (e) {
+    clearInterval(stepInterval);
+    statusText.textContent = "Analysis failed ❌";
+    showToast("Analysis failed. Please try again.", "❌");
+  } finally {
+    setTimeout(() => { statusBox.classList.add("hidden"); }, 1500);
+  }
+});
+
+function renderResult(data) {
+  const verdict = data.verdict || "safe";
+  const risk = 100 - (data.security_score || 0);
+  const ssl = data.ssl || {};
+  const headers = data.header_findings || [];
+  const insight = data.insight || "No analysis available.";
+  const recommendation = data.recommendation || "Stay vigilant.";
+  const signals = data.trust_signals || [];
+  const ml = data.ml_analysis || {};
+  const probs = ml.ml_probabilities || {};
+  const tech = data.tech_stack || {};
+
+  const verdictIcon = verdict === "safe" ? "🟢" : verdict === "suspicious" ? "🟡" : "🔴";
+  const msgIcon = verdict === "safe" ? "✔" : verdict === "suspicious" ? "⚠" : "🚫";
+  const badgeColor = verdict === "safe" ? "var(--success)" : verdict === "suspicious" ? "var(--suspicious)" : "var(--danger)";
+
+  const safePct = Math.round(probs.safe || 0);
+  const suspPct = Math.round(probs.suspicious || 0);
+  const malPct = Math.round(probs.malicious || 0);
+  const hasMl = ml.ml_verdict !== undefined;
+
+  const signalsHtml = signals.length
+    ? signals.map(s => `<span class="signal-chip">🔒 ${s}</span>`).join("")
+    : "";
+
+  const headerHtml = headers.length
+    ? `<ul class="findings-list">${headers.map(h => `<li>${h}</li>`).join("")}</ul>`
+    : `<p style="color:var(--success);font-size:13px;padding:8px 0">✅ All key security headers present.</p>`;
+
+  const techHtml = Object.entries(tech).map(([k, v]) => `<tr><td class="tech-label">${k}</td><td class="tech-value">${v}</td></tr>`).join("");
+
+  const bar = (label, pct, cls) => `
+    <div class="bar-row">
+      <span class="bar-label">${label}</span>
+      <div class="bar-track"><span class="bar-fill ${cls}" style="width:${pct}%"></span></div>
+      <span class="bar-pct">${pct}%</span>
+    </div>`;
+
+  resultBox.innerHTML = `
+<div class="result-card">
+
+  <div class="result-header">
+    <span class="verdict-tag" style="color:${badgeColor};border-color:${badgeColor}">${verdictIcon} ${verdict.toUpperCase()}</span>
+    <div class="score-group">
+      <span class="score-item">Security: <b>${data.security_score}</b> / 100</span>
+      <span class="score-item">Reputation: <b>${data.reputation_score}</b></span>
+    </div>
+  </div>
+
+  <p class="result-message">${msgIcon} ${verdict === "safe" ? "Website is secure" : verdict === "suspicious" ? "Some security concerns" : "Website is high risk — do not trust"}</p>
+
+  <div class="divider"></div>
+
+  ${signalsHtml ? `<div class="section-block"><h4 class="section-title">🔒 Security Signals</h4><div class="signal-grid">${signalsHtml}</div></div><div class="divider"></div>` : ""}
+
+  <div class="section-block">
+    <h4 class="section-title">🔒 SSL Certificate</h4>
+    <div style="padding:10px 12px;background:rgba(0,0,0,0.2);border-radius:var(--radius-sm);font-size:14px;color:var(--text);line-height:1.5">
+      ${ssl.valid
+        ? `✅ Valid — issued by <b>${ssl.issuer}</b>, expires <b>${ssl.expires}</b> (${ssl.days_until_expiry} days).`
+        : `⚠️ ${ssl.error}`}
+    </div>
+  </div>
+  <div class="divider"></div>
+
+  <div class="section-block">
+    <h4 class="section-title">📋 Security Headers</h4>
+    ${headerHtml}
+  </div>
+  <div class="divider"></div>
+
+  ${hasMl ? `<div class="section-block"><h4 class="section-title">📊 AI Analysis</h4>${bar("Safe", safePct, "safe")}${bar("Suspicious", suspPct, "warn")}${bar("Malicious", malPct, "danger")}</div><div class="divider"></div>` : ""}
+
+  <div class="section-block">
+    <h4 class="section-title">🧠 AI Copilot Insight</h4>
+    <p class="insight-text">${insight}</p>
+  </div>
+  <div class="divider"></div>
+
+  <div class="section-block">
+    <h4 class="section-title">📌 Recommendation</h4>
+    <p class="recommendation-text">${recommendation}</p>
+  </div>
+  <div class="divider"></div>
+
+  <div class="section-block">
+    <h4 class="section-title">🧩 Technology Stack</h4>
+    <table class="tech-table"><tbody>${techHtml}</tbody></table>
+  </div>
+  <div class="divider"></div>
+
+  ${data.report_url ? `<div class="download-row"><a href="${data.report_url}" class="btn secondary btn-sm">⬇ Download PDF Report</a></div>` : ""}
+
+</div>`;
+}
+</script>
+{% endblock %}

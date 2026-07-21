@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Settings — SentinelAI{% endblock %}
+{% block topbar_title %}⚙ Settings{% endblock %}
+{% block content %}
+<h1 class="page-title">Settings</h1>
+<p class="page-subtitle">Customize your SentinelAI experience. All preferences are saved locally.</p>
+
+<div class="grid-2">
+  <div class="card">
+    <h3 style="margin-bottom:16px">🎨 Appearance</h3>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border-light)">
+      <div>
+        <div style="font-weight:500">Theme Mode</div>
+        <div style="font-size:13px;color:var(--text-dim)">Switch between dark and light themes</div>
+      </div>
+      <button id="settings-theme-toggle" class="btn btn-sm secondary" style="min-width:100px">
+        <span id="settings-theme-label">🌙 Dark</span>
+      </button>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border-light)">
+      <div>
+        <div style="font-weight:500">Sidebar Mode</div>
+        <div style="font-size:13px;color:var(--text-dim)">Collapse sidebar for more screen space</div>
+      </div>
+      <button id="settings-sidebar-toggle" class="btn btn-sm secondary" style="min-width:100px">
+        <span id="settings-sidebar-label">◀ Expand</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-bottom:16px">📊 Preferences</h3>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border-light)">
+      <div>
+        <div style="font-weight:500">Auto-generate Reports</div>
+        <div style="font-size:13px;color:var(--text-dim)">Create PDF reports for every scan</div>
+      </div>
+      <label style="position:relative;display:inline-block;width:44px;height:24px;cursor:pointer">
+        <input type="checkbox" id="auto-reports" checked style="opacity:0;width:0;height:0">
+        <span style="position:absolute;inset:0;background:var(--bg-panel-3);border-radius:12px;transition:var(--transition);border:1px solid var(--border-light)"></span>
+        <span id="auto-reports-knob" style="position:absolute;left:2px;top:2px;width:18px;height:18px;background:var(--accent-gradient);border-radius:50%;transition:var(--transition)"></span>
+      </label>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 0">
+      <div>
+        <div style="font-weight:500">Confirm Before Scan</div>
+        <div style="font-size:13px;color:var(--text-dim)">Show confirmation dialog before scanning</div>
+      </div>
+      <label style="position:relative;display:inline-block;width:44px;height:24px;cursor:pointer">
+        <input type="checkbox" id="confirm-scan" style="opacity:0;width:0;height:0">
+        <span style="position:absolute;inset:0;background:var(--bg-panel-3);border-radius:12px;transition:var(--transition);border:1px solid var(--border-light)"></span>
+        <span id="confirm-scan-knob" style="position:absolute;left:2px;top:2px;width:18px;height:18px;background:var(--bg-panel-2);border-radius:50%;transition:var(--transition)"></span>
+      </label>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-bottom:16px">ℹ️ About</h3>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:14px">
+    <div><span style="color:var(--text-dim)">Version</span><br><strong>1.0.0</strong></div>
+    <div><span style="color:var(--text-dim)">Engine</span><br><strong>Rule-based threat detection</strong></div>
+    <div><span style="color:var(--text-dim)">Status</span><br><span class="feature-badge" style="margin-top:4px">Fully Offline</span></div>
+    <div><span style="color:var(--text-dim)">Data</span><br><span style="font-size:13px">All scans stored locally · No data leaves your device</span></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const html = document.documentElement;
+  const sidebar = document.getElementById("sidebar");
+
+  const themeBtn = document.getElementById("settings-theme-toggle");
+  const themeLabel = document.getElementById("settings-theme-label");
+  function updateThemeUI() {
+    const isLight = html.getAttribute("data-theme") === "light";
+    themeLabel.textContent = isLight ? "☀️ Light" : "🌙 Dark";
+  }
+  updateThemeUI();
+  themeBtn.addEventListener("click", () => {
+    const current = html.getAttribute("data-theme");
+    html.setAttribute("data-theme", current === "light" ? "dark" : "light");
+    localStorage.setItem("sentinel-theme", html.getAttribute("data-theme"));
+    updateThemeUI();
+  });
+
+  const sidebarBtn = document.getElementById("settings-sidebar-toggle");
+  const sidebarLabel = document.getElementById("settings-sidebar-label");
+  function updateSidebarUI() {
+    const collapsed = sidebar?.classList.contains("collapsed");
+    sidebarLabel.textContent = collapsed ? "◀ Expand" : "▶ Collapse";
+  }
+  updateSidebarUI();
+  sidebarBtn.addEventListener("click", () => {
+    sidebar?.classList.toggle("collapsed");
+    localStorage.setItem("sentinel-sidebar", sidebar?.classList.contains("collapsed") ? "collapsed" : "expanded");
+    updateSidebarUI();
+  });
+
+  function setupToggle(id, knobId, storageKey, defaultVal) {
+    const cb = document.getElementById(id);
+    const knob = document.getElementById(knobId);
+    const saved = localStorage.getItem(storageKey);
+    const checked = saved !== null ? saved === "true" : defaultVal;
+    cb.checked = checked;
+    updateKnob(knob, checked);
+    cb.addEventListener("change", () => {
+      localStorage.setItem(storageKey, cb.checked);
+      updateKnob(knob, cb.checked);
+    });
+  }
+  function updateKnob(knob, on) {
+    if (on) {
+      knob.style.transform = "translateX(20px)";
+      knob.style.background = "var(--accent-gradient)";
+    } else {
+      knob.style.transform = "translateX(0)";
+      knob.style.background = "var(--bg-panel-2)";
+    }
+  }
+  setupToggle("auto-reports", "auto-reports-knob", "sentinel-auto-reports", true);
+  setupToggle("confirm-scan", "confirm-scan-knob", "sentinel-confirm-scan", false);
+})();
+</script>
+{% endblock %}

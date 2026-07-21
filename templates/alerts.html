@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Alerts — SentinelAI{% endblock %}
+{% block topbar_title %}🚨 Threat Alerts{% endblock %}
+{% block content %}
+<h1 class="page-title">Threat Alerts</h1>
+<p class="page-subtitle">All detected malicious and suspicious scans. Review threats flagged by SentinelAI's analysis engine.</p>
+
+<div class="stat-grid" id="alert-stats"></div>
+
+<div class="card">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+    <button class="btn btn-sm secondary filter-btn active" data-filter="malicious">🔴 Malicious</button>
+    <button class="btn btn-sm secondary filter-btn" data-filter="suspicious">🟡 Suspicious</button>
+    <button class="btn btn-sm secondary filter-btn" data-filter="all">All Threats</button>
+  </div>
+  <div id="alerts-content">
+    <div class="skeleton" style="height:200px;width:100%"></div>
+  </div>
+</div>
+
+<script>
+const ALERT_VERDICTS = ["malicious", "suspicious"];
+
+async function loadAlerts() {
+  let scans;
+  try {
+    const res = await fetch("/api/dashboard/history?limit=200");
+    const data = await res.json();
+    scans = (data.scans || []).filter(s => ALERT_VERDICTS.includes(s.verdict));
+  } catch (e) {
+    document.getElementById("alerts-content").innerHTML =
+      `<p style="color:var(--malicious);padding:20px">❌ Failed to load alerts.</p>`;
+    return;
+  }
+
+  const malicious = scans.filter(s => s.verdict === "malicious").length;
+  const suspicious = scans.filter(s => s.verdict === "suspicious").length;
+
+  document.getElementById("alert-stats").innerHTML = `
+    <div class="stat-card"><div class="num" style="-webkit-text-fill-color:var(--malicious);color:var(--malicious)">${malicious}</div><div class="lbl">Malicious</div></div>
+    <div class="stat-card"><div class="num" style="-webkit-text-fill-color:var(--suspicious);color:var(--suspicious)">${suspicious}</div><div class="lbl">Suspicious</div></div>
+    <div class="stat-card"><div class="num">${scans.length}</div><div class="lbl">Total Threats</div></div>
+  `;
+  renderAlerts(scans);
+}
+
+function renderAlerts(scans) {
+  const filter = document.querySelector(".filter-btn.active")?.dataset?.filter || "malicious";
+  let filtered = filter === "all" ? scans : scans.filter(s => s.verdict === filter);
+
+  const container = document.getElementById("alerts-content");
+  if (!filtered.length) {
+    container.innerHTML = `<p style="color:var(--text-dim);padding:24px;text-align:center">No ${filter} threats found.</p>`;
+    return;
+  }
+
+  container.innerHTML = `
+    <div style="overflow-x:auto">
+      <table class="history-table">
+        <thead><tr><th>ID</th><th>Type</th><th>Target</th><th>Verdict</th><th>Risk</th><th>Date</th><th>Report</th></tr></thead>
+        <tbody>
+          ${filtered.map(s => `
+            <tr>
+              <td>${s.id}</td>
+              <td><span class="feature-badge">${s.scan_type}</span></td>
+              <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(s.target)}</td>
+              <td>${verdictBadge(s.verdict)}</td>
+              <td><span style="color:${scoreColor(s.risk_score)};font-weight:600">${s.risk_score}</span></td>
+              <td style="white-space:nowrap">${new Date(s.created_at).toLocaleString()}</td>
+              <td>${s.report_path ? `<a href="/api/scan/report/${s.id}" class="btn secondary btn-sm" style="padding:4px 10px">PDF</a>` : "—"}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function escHtml(s) {
+  if (!s) return "";
+  const d = document.createElement("div");
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+document.querySelectorAll(".filter-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    loadAlerts();
+  });
+});
+
+loadAlerts();
+</script>
+{% endblock %}

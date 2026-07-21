@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% block title %}Threat Scanner — SentinelAI{% endblock %}
+{% block topbar_title %}🛡 AI Threat Scanner{% endblock %}
+{% block content %}
+<div class="scan-grid">
+  <div class="card scanner-card">
+    <h2>Scan Threats Instantly</h2>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="url">🔗 URL</button>
+      <button class="tab-btn" data-tab="message">✉️ Email</button>
+      <button class="tab-btn" data-tab="qr">📷 QR</button>
+    </div>
+
+    <div class="tab-panel" id="panel-url">
+      <input type="text" id="url-input" placeholder="Paste suspicious URL...">
+      <button class="btn primary" id="url-scan-btn">Scan Now</button>
+    </div>
+
+    <div class="tab-panel" id="panel-message" style="display:none">
+      <textarea id="message-input" placeholder="Paste email or message text..."></textarea>
+      <button class="btn primary" id="message-scan-btn">Scan Message</button>
+    </div>
+
+    <div class="tab-panel" id="panel-qr" style="display:none">
+      <div class="upload-zone" id="qr-drop">📤 Click or drop a QR code image</div>
+      <input type="file" id="qr-file" accept="image/*" style="display:none">
+      <button class="btn primary" id="qr-scan-btn">Scan QR Code</button>
+    </div>
+
+    <div class="scan-status hidden" id="scan-status">
+      <div class="spinner"></div>
+      <span id="scan-text">Scanning...</span>
+    </div>
+  </div>
+
+  <div class="result-panel" id="result" style="display:none"></div>
+
+  <div class="card" id="result-placeholder" style="text-align:center;padding:30px 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:260px">
+    <div style="font-size:40px;margin-bottom:12px">🛡</div>
+    <h3 style="color:var(--text-dim);margin-bottom:6px">No Scan Results Yet</h3>
+    <p style="font-size:14px">Enter a URL, email, or QR code on the left and click "Scan Now" to see results here.</p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const tabContainer = document.querySelector(".tabs");
+tabContainer.addEventListener("click", (e) => {
+  const btn = e.target.closest(".tab-btn");
+  if (!btn) return;
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  document.querySelectorAll(".tab-panel").forEach(p => p.style.display = "none");
+  document.getElementById("panel-" + btn.dataset.tab).style.display = "block";
+  document.getElementById("result").style.display = "none";
+  document.getElementById("result-placeholder").style.display = "flex";
+});
+
+const statusBox = document.getElementById("scan-status");
+const statusText = document.getElementById("scan-text");
+const resultBox = document.getElementById("result");
+const placeholder = document.getElementById("result-placeholder");
+
+const scanSteps = [
+  "Analyzing input...",
+  "Checking threat patterns...",
+  "Running AI detection...",
+  "Finalizing result..."
+];
+
+async function runScan(url, body) {
+  statusBox.classList.remove("hidden");
+  let stepIdx = 0;
+  const stepInterval = setInterval(() => {
+    if (stepIdx < scanSteps.length) {
+      statusText.textContent = scanSteps[stepIdx];
+      stepIdx++;
+    }
+  }, 600);
+
+  try {
+    const data = await postJSON(url, body);
+    clearInterval(stepInterval);
+    statusText.textContent = "Scan complete ✓";
+    renderResult(data);
+  } catch (err) {
+    clearInterval(stepInterval);
+    statusText.textContent = "Error during scan ❌";
+    showToast("Scan failed. Please try again.", "❌");
+  } finally {
+    setTimeout(() => { statusBox.classList.add("hidden"); }, 1500);
+  }
+}
+
+function renderResult(data) {
+  placeholder.style.display = "none";
+  resultBox.style.display = "block";
+
+  const verdict = data.verdict || "safe";
+  const risk = data.risk_score || 0;
+  const conf = data.confidence_score || 0;
+  const findings = data.findings || [];
+  const signals = data.trust_signals || [];
+  const insight = data.insight || "No analysis available.";
+  const recommendation = data.recommendation || "Stay vigilant.";
+  const ml = data.ml_analysis || {};
+  const probs = ml.ml_probabilities || {};
+  const tech = data.tech_stack || {};
+
+  const verdictIcon = verdict === "safe" ? "🟢" : verdict === "suspicious" ? "🟡" : "🔴";
+  const msgIcon = verdict === "safe" ? "✔" : verdict === "suspicious" ? "⚠" : "🚫";
+  const badgeColor = verdict === "safe" ? "var(--success)" : verdict === "suspicious" ? "var(--suspicious)" : "var(--danger)";
+
+  const safePct = Math.round(probs.safe || 0);
+  const suspPct = Math.round(probs.suspicious || 0);
+  const malPct = Math.round(probs.malicious || 0);
+  const hasMl = ml.ml_verdict !== undefined;
+
+  const signalsHtml = signals.length
+    ? signals.map(s => `<span class="signal-chip">🔒 ${s}</span>`).join("")
+    : "";
+
+  const findingsHtml = findings.length
+    ? findings.map(f => `<li>${f.detail}</li>`).join("")
+    : "";
+
+  const techHtml = Object.entries(tech).map(([k, v]) => `<tr><td class="tech-label">${k}</td><td class="tech-value">${v}</td></tr>`).join("");
+
+  const bar = (label, pct, cls) => `
+    <div class="bar-row">
+      <span class="bar-label">${label}</span>
+      <div class="bar-track"><span class="bar-fill ${cls}" style="width:${pct}%"></span></div>
+      <span class="bar-pct">${pct}%</span>
+    </div>`;
+
+  resultBox.innerHTML = `
+<div class="result-card">
+
+  <div class="result-header">
+    <span class="verdict-tag" style="color:${badgeColor};border-color:${badgeColor}">${verdictIcon} ${verdict.toUpperCase()}</span>
+    <div class="score-group">
+      <span class="score-item">Risk: <b>${risk}</b> / 100</span>
+      <span class="score-item">Confidence: <b>${conf}</b>%</span>
+    </div>
+  </div>
+
+  <p class="result-message">${msgIcon} ${verdict === "safe" ? "No threats detected" : verdict === "suspicious" ? "Suspicious indicators found" : "Threat detected — high risk"}</p>
+
+  <div class="divider"></div>
+
+  ${signalsHtml ? `<div class="section-block"><h4 class="section-title">🔒 Security Signals</h4><div class="signal-grid">${signalsHtml}</div></div><div class="divider"></div>` : ""}
+
+  ${findingsHtml ? `<div class="section-block"><h4 class="section-title">⚠ Findings</h4><ul class="findings-list">${findingsHtml}</ul></div><div class="divider"></div>` : ""}
+
+  ${hasMl ? `<div class="section-block"><h4 class="section-title">📊 AI Analysis</h4>${bar("Safe", safePct, "safe")}${bar("Suspicious", suspPct, "warn")}${bar("Malicious", malPct, "danger")}</div><div class="divider"></div>` : ""}
+
+  <div class="section-block">
+    <h4 class="section-title">🧠 AI Copilot Insight</h4>
+    <p class="insight-text">${insight}</p>
+  </div>
+  <div class="divider"></div>
+
+  <div class="section-block">
+    <h4 class="section-title">📌 Recommendation</h4>
+    <p class="recommendation-text">${recommendation}</p>
+  </div>
+  <div class="divider"></div>
+
+  <div class="section-block">
+    <h4 class="section-title">🧩 Technology Stack</h4>
+    <table class="tech-table"><tbody>${techHtml}</tbody></table>
+  </div>
+  <div class="divider"></div>
+
+  ${data.report_url ? `<div class="download-row"><a href="${data.report_url}" class="btn secondary btn-sm">⬇ Download PDF Report</a></div>` : ""}
+
+</div>`;
+}
+
+document.getElementById("url-scan-btn").addEventListener("click", () => {
+  const url = document.getElementById("url-input").value.trim();
+  if (!url) return;
+  runScan("/api/scan/url", { url });
+});
+
+document.getElementById("message-scan-btn").addEventListener("click", () => {
+  const text = document.getElementById("message-input").value.trim();
+  if (!text) return;
+  runScan("/api/scan/message", { text });
+});
+
+const qrDrop = document.getElementById("qr-drop");
+const qrFile = document.getElementById("qr-file");
+qrDrop.addEventListener("click", () => qrFile.click());
+qrDrop.addEventListener("dragover", e => { e.preventDefault(); qrDrop.classList.add("dragover"); });
+qrDrop.addEventListener("dragleave", () => qrDrop.classList.remove("dragover"));
+qrDrop.addEventListener("drop", e => {
+  e.preventDefault();
+  qrDrop.classList.remove("dragover");
+  qrFile.files = e.dataTransfer.files;
+  qrDrop.innerHTML = "✅ " + qrFile.files[0].name;
+});
+qrFile.addEventListener("change", () => {
+  if (qrFile.files[0]) qrDrop.innerHTML = "✅ " + qrFile.files[0].name;
+});
+
+document.getElementById("qr-scan-btn").addEventListener("click", async () => {
+  if (!qrFile.files[0]) { showToast("Please choose a QR code image first.", "⚠️"); return; }
+  const formData = new FormData();
+  formData.append("image", qrFile.files[0]);
+  statusBox.classList.remove("hidden");
+  statusText.textContent = "Decoding QR code...";
+  try {
+    const res = await fetch("/api/scan/qr", { method: "POST", body: formData });
+    const data = await res.json();
+    statusText.textContent = "Scan complete ✓";
+    if (data.error) { showToast(data.error, "⚠️"); return; }
+    if (!data.verdict) {
+      placeholder.style.display = "none";
+      resultBox.style.display = "block";
+      resultBox.innerHTML = `<div class="result-card"><h3>QR Decoded</h3><p>${data.decoded}</p></div>`;
+      return;
+    }
+    renderResult(data);
+  } catch (e) {
+    statusText.textContent = "Error during scan ❌";
+    showToast("Scan failed.", "❌");
+  } finally {
+    setTimeout(() => { statusBox.classList.add("hidden"); }, 1500);
+  }
+});
+</script>
+{% endblock %}

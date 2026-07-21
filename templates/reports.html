@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Reports — SentinelAI{% endblock %}
+{% block topbar_title %}📄 Security Reports{% endblock %}
+{% block content %}
+<h1 class="page-title">Security Reports</h1>
+<p class="page-subtitle">Download PDF incident reports for all past scans. Reports include findings, risk scores, and AI Copilot explanations.</p>
+
+<div class="card">
+  <div id="reports-content">
+    <div class="skeleton" style="height:200px;width:100%"></div>
+  </div>
+</div>
+
+<script>
+async function loadReports() {
+  let scans;
+  try {
+    const res = await fetch("/api/dashboard/history?limit=100");
+    const data = await res.json();
+    scans = (data.scans || []).filter(s => s.report_path);
+  } catch (e) {
+    document.getElementById("reports-content").innerHTML =
+      `<p style="color:var(--malicious);padding:20px">❌ Failed to load reports.</p>`;
+    return;
+  }
+
+  const container = document.getElementById("reports-content");
+  if (!scans.length) {
+    container.innerHTML = `<p style="color:var(--text-dim);padding:24px;text-align:center">No reports generated yet. Run a scan and a PDF will appear here.</p>`;
+    return;
+  }
+
+  container.innerHTML = `
+    <div style="overflow-x:auto">
+      <table class="history-table">
+        <thead><tr><th>ID</th><th>Type</th><th>Target</th><th>Verdict</th><th>Risk</th><th>Date</th><th>Download</th></tr></thead>
+        <tbody>
+          ${scans.map(s => `
+            <tr>
+              <td>${s.id}</td>
+              <td><span class="feature-badge">${s.scan_type}</span></td>
+              <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(s.target)}</td>
+              <td>${verdictBadge(s.verdict)}</td>
+              <td><span style="color:${scoreColor(s.risk_score)};font-weight:600">${s.risk_score}</span></td>
+              <td style="white-space:nowrap">${new Date(s.created_at).toLocaleString()}</td>
+              <td><a href="/api/scan/report/${s.id}" class="btn btn-sm"><span>⬇</span> PDF</a></td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+    <p style="color:var(--text-dim);font-size:12px;margin-top:12px">${scans.length} report${scans.length === 1 ? "" : "s"} available</p>`;
+}
+
+function escHtml(s) {
+  if (!s) return "";
+  const d = document.createElement("div");
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+loadReports();
+</script>
+{% endblock %}
