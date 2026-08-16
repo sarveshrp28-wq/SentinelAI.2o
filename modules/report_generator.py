@@ -1,5 +1,5 @@
 """
-SentinelAI - AI Incident Report Generator
+Safe Link Sentinel - AI Incident Report Generator
 
 Builds a professional PDF report for any scan using reportlab
 (free, open-source, no paid API). Called automatically after every
@@ -65,7 +65,7 @@ def generate_incident_report(scan_id: int, scan_type: str, target: str,
     """
     os.makedirs(Config.REPORTS_DIR, exist_ok=True)
     ts = datetime.utcnow().strftime('%Y%m%d%H%M%S')
-    filename = f"SentinelAI_Report_{scan_id}_{ts}.pdf"
+    filename = f"Safe_Link_Sentinel_Report_{scan_id}_{ts}.pdf"
     filepath = os.path.join(Config.REPORTS_DIR, filename)
 
     doc = SimpleDocTemplate(filepath, pagesize=A4,
@@ -76,7 +76,7 @@ def generate_incident_report(scan_id: int, scan_type: str, target: str,
 
     # Header
     header_data = [
-        [Paragraph("SENTINELAI", styles["SentinelTitle"]),
+        [Paragraph("SAFE LINK SENTINEL", styles["SentinelTitle"]),
          Paragraph(f"Scan #{scan_id}", ParagraphStyle("right", parent=styles["SentinelSub"], alignment=2))]
     ]
     header_table = Table(header_data, colWidths=[10*cm, 8*cm])
@@ -181,12 +181,12 @@ def generate_incident_report(scan_id: int, scan_type: str, target: str,
     story.append(HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#cbd5e1")))
     story.append(Spacer(1, 4))
     story.append(Paragraph(
-        "This report was generated automatically by SentinelAI's rule-based detection engine "
+        "This report was generated automatically by Safe Link Sentinel's rule-based detection engine "
         "and AI Copilot explanation layer. It is intended to support — not replace — human "
         "security judgment.",
         styles["SmallText"]))
     story.append(Paragraph(
-        f"SentinelAI v1.0 · {datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}",
+        f"Safe Link Sentinel v1.0 · {datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}",
         styles["SmallText"]))
 
     doc.build(story)

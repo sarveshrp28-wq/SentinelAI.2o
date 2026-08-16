@@ -1,5 +1,5 @@
 """
-SentinelAI - ML-Enhanced Security Classifier
+Safe Link Sentinel - ML-Enhanced Security Classifier
 
 Trains a lightweight RandomForest model on synthetic data derived from
 the rule engine's feature space. Produces calibrated risk probabilities

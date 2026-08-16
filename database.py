@@ -1,5 +1,5 @@
 """
-SentinelAI - Database Layer
+Safe Link Sentinel - Database Layer
 
 Uses Python's built-in sqlite3 module. No external DB server required,
 so the app stays lightweight and deployable anywhere (including on

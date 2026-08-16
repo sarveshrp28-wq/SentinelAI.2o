@@ -1,5 +1,11 @@
 import { useState, useEffect } from 'react'
 import { fetchHistory, getReport } from '../api'
+import { Icons } from './icons'
+import { VerdictBadge, EmptyState, LoadingState, ErrorState } from './ui'
+
+const TYPE_ICON = {
+  url: Icons.link, message: Icons.scan, qr: Icons.qr, website: Icons.globe, password: Icons.key
+}
 
 export default function ScanHistory() {
   const [scans, setScans] = useState([])
@@ -23,29 +29,6 @@ export default function ScanHistory() {
     loadHistory()
   }, [])
 
-  const getVerdictColor = (verdict) => {
-    switch (verdict) {
-      case 'malicious': return 'text-red-400'
-      case 'suspicious': return 'text-yellow-400'
-      case 'safe': return 'text-green-400'
-      default: return 'text-gray-400'
-    }
-  }
-
-  const getVerdictBg = (verdict) => {
-    switch (verdict) {
-      case 'malicious': return 'bg-red-500/20'
-      case 'suspicious': return 'bg-yellow-500/20'
-      case 'safe': return 'bg-green-500/20'
-      default: return 'bg-gray-500/20'
-    }
-  }
-
-  const getScanTypeEmoji = (type) => {
-    const emojis = { url: '🔗', message: '💬', qr: '📱', website: '🌐', password: '🔐' }
-    return emojis[type] || '📊'
-  }
-
   const filtered = scans.filter((s) => {
     if (filterVerdict !== 'all' && s.verdict !== filterVerdict) return false
     if (filterType !== 'all' && s.scan_type !== filterType) return false
@@ -57,100 +40,101 @@ export default function ScanHistory() {
   const types = ['all', ...new Set(scans.map((s) => s.scan_type))]
 
   return (
-    <div className="p-6 space-y-6">
-      <h2 className="text-3xl font-bold">Scan History</h2>
+    <div className="p-6 lg:p-8 space-y-6 animate-fade-up">
+      <div>
+        <h2 className="text-2xl lg:text-3xl font-bold text-white tracking-tight">Scan History</h2>
+        <p className="text-sm text-slate-400 mt-1">Complete audit trail of every scan performed.</p>
+      </div>
 
       {/* Filters */}
-      <div className="bg-[#1F3A5F] border border-[#2D5A8C] rounded-lg p-4">
-        <div className="flex flex-wrap gap-4 items-center">
-          <div className="flex-1 min-w-[200px]">
+      <div className="card p-4">
+        <div className="flex flex-wrap gap-3 items-center">
+          <div className="relative flex-1 min-w-[220px]">
+            <Icons.scan className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="🔍 Search targets..."
-              className="w-full bg-[#0B1220] border border-[#2D5A8C] rounded px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-green-500 text-sm"
+              placeholder="Search targets…"
+              className="input pl-9"
             />
           </div>
-          <select
-            value={filterVerdict}
-            onChange={(e) => setFilterVerdict(e.target.value)}
-            className="bg-[#0B1220] border border-[#2D5A8C] rounded px-3 py-2 text-white text-sm focus:outline-none focus:border-green-500"
-          >
+          <select value={filterVerdict} onChange={(e) => setFilterVerdict(e.target.value)} className="select sm:w-auto">
             {verdicts.map((v) => (
-              <option key={v} value={v}>{v === 'all' ? 'All Verdicts' : v}</option>
+              <option key={v} value={v}>{v === 'all' ? 'All Verdicts' : v.charAt(0).toUpperCase() + v.slice(1)}</option>
             ))}
           </select>
-          <select
-            value={filterType}
-            onChange={(e) => setFilterType(e.target.value)}
-            className="bg-[#0B1220] border border-[#2D5A8C] rounded px-3 py-2 text-white text-sm focus:outline-none focus:border-green-500"
-          >
+          <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="select sm:w-auto">
             {types.map((t) => (
               <option key={t} value={t}>{t === 'all' ? 'All Types' : t}</option>
             ))}
           </select>
-          <span className="text-xs text-gray-400">{filtered.length} result{filtered.length !== 1 ? 's' : ''}</span>
+          <span className="text-xs text-slate-500 ml-auto">{filtered.length} result{filtered.length !== 1 ? 's' : ''}</span>
         </div>
       </div>
 
-      {loading && <p className="text-gray-400">Loading scan history...</p>}
-      {error && <p className="text-red-400">Error: {error}</p>}
+      {loading && <LoadingState label="Loading scan history…" />}
+      {error && <ErrorState message={error} />}
 
-      {!loading && filtered.length === 0 && (
-        <div className="bg-[#1F3A5F] border border-[#2D5A8C] rounded-lg p-6 text-center text-gray-400">
-          {scans.length === 0 ? 'No scans found' : 'No scans match your filters'}
-        </div>
+      {!loading && !error && filtered.length === 0 && (
+        <EmptyState
+          icon={Icons.history}
+          title={scans.length === 0 ? 'No scans yet' : 'No matches'}
+          message={scans.length === 0 ? 'Your scanned URLs, messages, QR codes and websites will appear here.' : 'Try adjusting your search or filters.'}
+        />
       )}
 
-      {!loading && filtered.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-[#2D5A8C]">
-                <th className="text-left py-3 px-4 text-gray-400 font-semibold text-xs">Type</th>
-                <th className="text-left py-3 px-4 text-gray-400 font-semibold text-xs">Target</th>
-                <th className="text-left py-3 px-4 text-gray-400 font-semibold text-xs">Verdict</th>
-                <th className="text-left py-3 px-4 text-gray-400 font-semibold text-xs">Risk</th>
-                <th className="text-left py-3 px-4 text-gray-400 font-semibold text-xs">Confidence</th>
-                <th className="text-left py-3 px-4 text-gray-400 font-semibold text-xs">Date</th>
-                <th className="text-left py-3 px-4 text-gray-400 font-semibold text-xs">Report</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((scan, i) => (
-                <tr key={scan.id || i} className="border-b border-[#1F3A5F] hover:bg-[#1F3A5F]/30 transition">
-                  <td className="py-3 px-4 text-sm">
-                    {getScanTypeEmoji(scan.scan_type)} {scan.scan_type}
-                  </td>
-                  <td className="py-3 px-4 text-gray-300 text-sm truncate max-w-[200px]" title={scan.target}>
-                    {scan.target?.substring(0, 60)}
-                  </td>
-                  <td className="py-3 px-4">
-                    <span className={`inline-block text-xs font-semibold px-2 py-0.5 rounded-full ${getVerdictBg(scan.verdict)} ${getVerdictColor(scan.verdict)}`}>
-                      {scan.verdict?.toUpperCase()}
-                    </span>
-                  </td>
-                  <td className={`py-3 px-4 text-sm font-medium ${getVerdictColor(scan.verdict)}`}>
-                    {scan.risk_score}
-                  </td>
-                  <td className="py-3 px-4 text-sm text-blue-400">
-                    {scan.confidence_score}%
-                  </td>
-                  <td className="py-3 px-4 text-gray-400 text-xs whitespace-nowrap">
-                    {new Date(scan.created_at).toLocaleDateString()}
-                  </td>
-                  <td className="py-3 px-4">
-                    {scan.report_path && (
-                      <a href={getReport(scan.id)} className="text-blue-400 hover:text-blue-300 text-xs">
-                        ⬇ PDF
-                      </a>
-                    )}
-                  </td>
+      {!loading && !error && filtered.length > 0 && (
+        <div className="card overflow-hidden">
+          <div className="overflow-x-auto scrollbar-thin">
+            <table className="w-full text-sm min-w-[760px]">
+              <thead className="text-slate-400 border-b border-line text-[11px] uppercase tracking-wider">
+                <tr>
+                  <th className="text-left py-3 pl-5 pr-4 font-semibold">Type</th>
+                  <th className="text-left py-3 pr-4 font-semibold">Target</th>
+                  <th className="text-left py-3 pr-4 font-semibold">Verdict</th>
+                  <th className="text-left py-3 pr-4 font-semibold">Risk</th>
+                  <th className="text-left py-3 pr-4 font-semibold">Confidence</th>
+                  <th className="text-left py-3 pr-4 font-semibold">Date</th>
+                  <th className="text-left py-3 pr-5 font-semibold">Report</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filtered.map((scan) => {
+                  const Icon = TYPE_ICON[scan.scan_type] || Icons.scan
+                  return (
+                    <tr key={scan.id} className="border-b border-line/60 last:border-0 hover:bg-panel-alt/50 transition-colors">
+                      <td className="py-3 pl-5 pr-4">
+                        <span className="inline-flex items-center gap-2 text-slate-300">
+                          <Icon className="w-4 h-4 text-slate-500" /> {scan.scan_type}
+                        </span>
+                      </td>
+                      <td className="py-3 pr-4 text-slate-300 text-xs truncate max-w-[220px]" title={scan.target}>
+                        {scan.target?.substring(0, 60)}
+                      </td>
+                      <td className="py-3 pr-4"><VerdictBadge verdict={scan.verdict} /></td>
+                      <td className={`py-3 pr-4 text-sm font-medium ${
+                        scan.risk_score >= 60 ? 'text-malicious' : scan.risk_score >= 25 ? 'text-suspicious' : 'text-safe'
+                      }`}>{scan.risk_score}</td>
+                      <td className="py-3 pr-4 text-sm text-brand">{scan.confidence_score}%</td>
+                      <td className="py-3 pr-4 text-slate-400 text-xs whitespace-nowrap">
+                        {new Date(scan.created_at).toLocaleString()}
+                      </td>
+                      <td className="py-3 pr-5">
+                        {scan.report_path ? (
+                          <a href={getReport(scan.id)} className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:text-brand-strong transition-colors">
+                            <Icons.download className="w-3.5 h-3.5" /> PDF
+                          </a>
+                        ) : (
+                          <span className="text-slate-500">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

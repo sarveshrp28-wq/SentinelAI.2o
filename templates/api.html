@@ -1,15 +1,15 @@
 {% extends "base.html" %}
-{% block title %}API Access — SentinelAI{% endblock %}
+{% block title %}API Access — Safe Link Sentinel{% endblock %}
 {% block topbar_title %}🔌 API Access{% endblock %}
 {% block content %}
 <h1 class="page-title">API Access</h1>
-<p class="page-subtitle">Integrate SentinelAI threat scanning into your own applications via REST API.</p>
+<p class="page-subtitle">Integrate Safe Link Sentinel threat scanning into your own applications via REST API.</p>
 
 <div class="grid-2">
   <div class="card">
     <h3 style="margin-bottom:16px">🔑 Your API Key</h3>
     <div style="background:var(--bg-panel-3);border:1px solid var(--border-light);border-radius:var(--radius-sm);padding:14px 16px;font-family:monospace;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;word-break:break-all">
-      <span id="api-key-display">sk-sentinel-${Array.from({length:32},()=>Math.random().toString(36)[2]).join('')}</span>
+      <span id="api-key-display">sk-safelinksentinel-${Array.from({length:32},()=>Math.random().toString(36)[2]).join('')}</span>
       <button class="btn btn-sm secondary" onclick="copyApiKey()" style="white-space:nowrap;flex-shrink:0">📋 Copy</button>
     </div>
     <p style="font-size:12px;color:var(--text-dim);margin-top:10px">Include this key in the <code style="background:var(--bg-panel-3);padding:2px 6px;border-radius:4px">Authorization</code> header.</p>
@@ -61,7 +61,7 @@
   </div>
 
   <h4 style="margin:16px 0 10px">Example: cURL</h4>
-  <pre style="background:var(--bg-panel-3);padding:16px;border-radius:var(--radius-sm);font-size:13px;overflow-x:auto;color:var(--text-dim);line-height:1.6">curl -X POST https://sentinelai.app/api/scan/url \
+  <pre style="background:var(--bg-panel-3);padding:16px;border-radius:var(--radius-sm);font-size:13px;overflow-x:auto;color:var(--text-dim);line-height:1.6">curl -X POST https://safelinksentinel.app/api/scan/url \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer YOUR_API_KEY" \
   -d '{"url": "http://example.com"}'</pre>
@@ -70,7 +70,7 @@
   <pre style="background:var(--bg-panel-3);padding:16px;border-radius:var(--radius-sm);font-size:13px;overflow-x:auto;color:var(--text-dim);line-height:1.6">import requests
 
 response = requests.post(
-    "https://sentinelai.app/api/scan/url",
+    "https://safelinksentinel.app/api/scan/url",
     json={"url": "http://example.com"},
     headers={"Authorization": "Bearer YOUR_API_KEY"}
 )

@@ -1,5 +1,5 @@
 """
-SentinelAI - Password Strength Analyzer & Secure Password Generator
+Safe Link Sentinel - Password Strength Analyzer & Secure Password Generator
 
 Uses only the Python standard library (re, math, secrets, string) —
 zero external dependencies, zero paid APIs. Passwords are analyzed

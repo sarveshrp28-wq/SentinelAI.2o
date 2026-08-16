@@ -1,50 +1,47 @@
 import { useState, useRef } from 'react'
-import { scanUrl, scanMessage } from '../api'
+import { scanUrl, scanMessage, uploadQRImage } from '../api'
+import { Icons, ScannerMark } from './icons'
+import { VerdictBadge, RiskScore, RiskBar, SectionCard } from './ui'
 
 const SCAN_STEPS = [
-  { id: 'dns', label: 'Resolving domain...' },
-  { id: 'ssl', label: 'Checking SSL certificate...' },
-  { id: 'rules', label: 'Running rule engine...' },
-  { id: 'ml', label: 'AI / ML analysis...' },
-  { id: 'done', label: 'Scan complete' },
+  { id: 'collect', label: 'Collecting target data' },
+  { id: 'dns', label: 'Resolving domain & IP' },
+  { id: 'ssl', label: 'Validating SSL certificate' },
+  { id: 'rules', label: 'Running rule-based engine' },
+  { id: 'ml', label: 'AI / ML classification' },
+  { id: 'done', label: 'Scan complete' }
 ]
 
-function ProgressBar({ value, label, color }) {
-  return (
-    <div className="space-y-1">
-      <div className="flex justify-between text-xs">
-        <span className="text-gray-400">{label}</span>
-        <span className={color || 'text-white'}>{value}%</span>
-      </div>
-      <div className="w-full bg-[#0B1220] rounded-full h-2">
-        <div
-          className={`h-2 rounded-full transition-all duration-500 ${color ? color.replace('text', 'bg') : 'bg-blue-500'}`}
-          style={{ width: `${Math.min(100, value)}%` }}
-        />
-      </div>
-    </div>
-  )
+function getColor(value) {
+  if (value >= 60) return 'text-malicious'
+  if (value >= 25) return 'text-suspicious'
+  return 'text-safe'
 }
 
-function getColor(value, high, mid) {
-  if (value >= high) return 'text-red-400'
-  if (value >= mid) return 'text-yellow-400'
-  return 'text-green-400'
+function getBarColor(value) {
+  if (value >= 60) return 'bg-malicious'
+  if (value >= 25) return 'bg-suspicious'
+  return 'bg-safe'
 }
 
-function getBg(value, high, mid) {
-  if (value >= high) return 'bg-red-500'
-  if (value >= mid) return 'bg-yellow-400'
-  return 'bg-green-500'
-}
+const MODES = [
+  { id: 'url', label: 'URL Scan', icon: Icons.link },
+  { id: 'message', label: 'Message / Email', icon: Icons.scan },
+  { id: 'qr', label: 'QR Code', icon: Icons.qr }
+]
+
+const MODE_LABEL = { url: 'URL Scan', message: 'Message / Email', qr: 'QR Code' }
 
 export default function ThreatScanner() {
   const [input, setInput] = useState('')
-  const [type, setType] = useState('url')
+  const [mode, setMode] = useState('url')
+  const [scanMode, setScanMode] = useState('url')
+  const [qrFile, setQrFile] = useState(null)
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [currentStep, setCurrentStep] = useState(-1)
+  const fileRef = useRef(null)
   const stepRef = useRef(null)
 
   const runScan = async (apiCall) => {
@@ -54,349 +51,458 @@ export default function ThreatScanner() {
     setCurrentStep(0)
 
     const advanceStep = () => {
-      setCurrentStep((prev) => {
-        if (prev < SCAN_STEPS.length - 1) return prev + 1
-        return prev
-      })
+      setCurrentStep((prev) => (prev < SCAN_STEPS.length - 1 ? prev + 1 : prev))
     }
-
-    const stepInt = setInterval(advanceStep, 900)
+    const stepInt = setInterval(advanceStep, 750)
     stepRef.current = stepInt
 
     try {
       const res = await apiCall()
       clearInterval(stepInt)
       setCurrentStep(SCAN_STEPS.length - 1)
-      setTimeout(() => setResult(res), 400)
+      setTimeout(() => setResult(res), 350)
     } catch (e) {
       clearInterval(stepInt)
-      setError(e.message)
+      setError(e.message || 'Scan failed')
     } finally {
       setTimeout(() => {
         setLoading(false)
         setCurrentStep(-1)
-      }, 1200)
+      }, 1000)
     }
   }
 
   const handleScan = () => {
+    if (mode === 'qr') {
+      if (!qrFile) {
+        setError('Please choose a QR code image')
+        return
+      }
+      setScanMode('qr')
+      runScan(() => uploadQRImage(qrFile))
+      return
+    }
     if (!input.trim()) {
       setError('Please enter a URL or message')
       return
     }
-    if (type === 'url') {
-      runScan(() => scanUrl(input))
-    } else {
-      runScan(() => scanMessage(input))
-    }
+    setScanMode(mode)
+    if (mode === 'url') runScan(() => scanUrl(input))
+    else runScan(() => scanMessage(input))
+  }
+
+  const handleClear = () => {
+    setInput('')
+    setQrFile(null)
+    setError(null)
+  }
+
+  const switchMode = (id) => {
+    setMode(id)
+    setInput('')
+    setQrFile(null)
+    setError(null)
   }
 
   const r = result
 
   return (
-    <div className="p-6 space-y-6">
-      <h2 className="text-3xl font-bold">Threat Scanner</h2>
-      <p className="text-gray-400 text-sm">Real-time URL and message phishing analysis with AI-powered detection.</p>
-
-      {/* Input Section */}
-      <div className="bg-[#1F3A5F] border border-[#2D5A8C] rounded-lg p-6">
-        <div className="space-y-4">
-          <div className="flex gap-4">
-            {['url', 'message'].map((t) => (
-              <label key={t} className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  value={t}
-                  checked={type === t}
-                  onChange={(e) => setType(e.target.value)}
-                  className="w-4 h-4 accent-green-500"
-                />
-                <span className="text-sm font-medium">{t === 'url' ? '🔗 URL Scan' : '✉️ Message/Email'}</span>
-              </label>
-            ))}
-          </div>
-
-          <textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={type === 'url' ? 'https://example.com' : 'Paste suspicious message here...'}
-            className="w-full bg-[#0B1220] border border-[#2D5A8C] rounded px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-green-500"
-            rows={3}
-          />
-
-          <button
-            onClick={handleScan}
-            disabled={loading}
-            className="w-full bg-green-500 hover:bg-green-600 disabled:bg-gray-600 text-white font-semibold py-2.5 rounded-lg transition"
-          >
-            {loading ? 'Scanning...' : 'Scan Now'}
-          </button>
-
-          {error && <div className="text-red-400 text-sm">{error}</div>}
+    <div className="p-6 lg:p-8 space-y-6 animate-fade-up">
+      {/* Header */}
+      <div className="flex items-start gap-4">
+        <div className="shrink-0 rounded-xl bg-brand/10 border border-brand/40 text-brand p-2.5">
+          <ScannerMark className="w-9 h-9" />
+        </div>
+        <div>
+          <h2 className="text-2xl lg:text-3xl font-bold text-white tracking-tight">Threat Scanner</h2>
+          <p className="text-sm text-slate-400 mt-1">
+            Real-time URL, message and QR threat analysis powered by Safe Link Sentinel's hybrid detection engine.
+          </p>
         </div>
       </div>
 
-      {/* Live Scan Progress */}
-      {currentStep >= 0 && currentStep < SCAN_STEPS.length - 1 && (
-        <div className="bg-[#1F3A5F] border border-[#2D5A8C] rounded-lg p-6 space-y-3">
-          <p className="text-sm text-gray-400 font-semibold mb-2">🔍 Live Scan Progress</p>
-          {SCAN_STEPS.slice(0, -1).map((step, i) => (
-            <div key={step.id} className="flex items-center gap-3">
-              <span className={`text-sm ${i < currentStep ? 'text-green-400' : i === currentStep ? 'text-yellow-400' : 'text-gray-600'}`}>
-                {i < currentStep ? '✅' : i === currentStep ? '⏳' : '⏺'}
-              </span>
-              <span className={`text-sm ${i <= currentStep ? 'text-white' : 'text-gray-600'}`}>
-                {step.label}
-              </span>
+      {/* Scan interface */}
+      <div className="card overflow-hidden">
+        <div className="flex flex-wrap gap-1 border-b border-line bg-panel-alt/60 px-4 pt-3" role="tablist" aria-label="Scan type">
+          {MODES.map((m) => {
+            const active = mode === m.id
+            return (
+              <button
+                key={m.id}
+                role="tab"
+                aria-selected={active}
+                onClick={() => switchMode(m.id)}
+                className={`inline-flex items-center gap-2 rounded-t-lg px-4 py-2.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/60 ${
+                  active
+                    ? 'bg-panel text-white border border-b-0 border-line-strong shadow-[inset_0_2px_0_0_#22D3EE]'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-panel/40 border border-transparent'
+                }`}
+              >
+                <m.icon className="w-4 h-4" />
+                {m.label}
+              </button>
+            )
+          })}
+        </div>
+
+        <div className="p-5 lg:p-6">
+          {mode === 'url' && (
+            <div>
+              <label className="label" htmlFor="scan-url">Target URL</label>
+              <input
+                id="scan-url"
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleScan()}
+                placeholder="https://example.com/login"
+                className="input text-[15px] tracking-tight"
+                dir="ltr"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+              />
+              <p className="text-xs text-slate-400 mt-2">
+                Paste the full URL to check for phishing, malware and malicious redirects.
+              </p>
             </div>
-          ))}
+          )}
+
+          {mode === 'message' && (
+            <div>
+              <label className="label" htmlFor="scan-msg">Message or email content</label>
+              <textarea
+                id="scan-msg"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Paste the suspicious email or message text here…"
+                className="input min-h-[140px] resize-y leading-relaxed"
+                rows={6}
+              />
+            </div>
+          )}
+
+          {mode === 'qr' && (
+            <div>
+              <label className="label">QR code image</label>
+              <div
+                onClick={() => fileRef.current?.click()}
+                className="relative flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-line-strong hover:border-brand/60 transition-colors py-10 cursor-pointer text-center bg-base/40"
+              >
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/bmp"
+                  className="hidden"
+                  onChange={(e) => { setQrFile(e.target.files[0] || null); setError(null) }}
+                />
+                <span className="w-12 h-12 rounded-xl bg-panel-alt border border-line-strong flex items-center justify-center text-brand mb-3">
+                  <Icons.qr className="w-6 h-6" />
+                </span>
+                <p className="text-sm text-slate-200 font-medium">
+                  {qrFile ? qrFile.name : 'Click to choose a QR code image'}
+                </p>
+                <p className="text-xs text-slate-400 mt-1">PNG, JPG, WEBP or BMP</p>
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-col sm:flex-row gap-3 mt-5">
+            <button
+              onClick={handleScan}
+              disabled={loading}
+              className="btn-primary flex-1 sm:flex-none sm:min-w-[220px] text-[15px] px-6 py-3"
+            >
+              {loading ? (
+                <>
+                  <span className="w-4 h-4 rounded-full border-2 border-slate-900/40 border-t-slate-950 animate-spin" />
+                  Scanning…
+                </>
+              ) : (
+                <>
+                  <Icons.scan className="w-4 h-4" /> Scan Now
+                </>
+              )}
+            </button>
+            {mode !== 'qr' && (
+              <button onClick={handleClear} disabled={loading || !input.trim()} className="btn-ghost">
+                Clear
+              </button>
+            )}
+            {mode === 'qr' && qrFile && (
+              <button onClick={handleClear} disabled={loading} className="btn-ghost">
+                Remove file
+              </button>
+            )}
+          </div>
+
+          {error && (
+            <div className="mt-4 flex items-start gap-2.5 rounded-lg bg-malicious/15 border border-malicious/40 px-4 py-3 text-sm text-malicious">
+              <Icons.warn className="w-4 h-4 mt-0.5 shrink-0" />
+              {error}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Live progress */}
+      {currentStep >= 0 && currentStep < SCAN_STEPS.length - 1 && (
+        <div className="card p-5">
+          <div className="flex items-center justify-between mb-4">
+            <p className="text-sm font-semibold text-white flex items-center gap-2">
+              <span className="w-4 h-4 rounded-full border-2 border-line border-t-brand animate-spin" />
+              Running deep analysis
+            </p>
+            <span className="text-xs text-slate-400 font-mono">{Math.round((currentStep / (SCAN_STEPS.length - 2)) * 100)}%</span>
+          </div>
+          <div className="space-y-2">
+            {SCAN_STEPS.slice(0, -1).map((step, i) => {
+              const state = i < currentStep ? 'done' : i === currentStep ? 'active' : 'pending'
+              return (
+                <div key={step.id} className="flex items-center gap-3">
+                  <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] shrink-0 ${
+                    state === 'done' ? 'bg-safe/20 text-safe' :
+                    state === 'active' ? 'bg-brand/20 text-brand' : 'bg-panel-alt text-slate-500'
+                  }`}>
+                    {state === 'done' ? '✓' : state === 'active' ? <span className="w-2 h-2 rounded-full bg-brand animate-pulse" /> : '•'}
+                  </span>
+                  <span className={`text-sm ${state === 'pending' ? 'text-slate-500' : 'text-slate-200'}`}>
+                    {step.label}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
         </div>
       )}
 
       {/* Results */}
       {r && (
-        <div className="space-y-6 animate-pulse" style={{ animation: 'fadeIn 0.3s ease' }}>
+        <div className="space-y-5" style={{ animation: 'fade-up 0.35s ease-out both' }}>
 
-          {/* Verdict Banner */}
-          <div className={`rounded-lg p-6 border ${
-            r.verdict === 'malicious' ? 'bg-red-500/10 border-red-500/50' :
-            r.verdict === 'suspicious' ? 'bg-yellow-500/20 border-yellow-500/50' :
-            'bg-green-500/10 border-green-500/50'
+          {/* Verdict banner */}
+          <div className={`card overflow-hidden border-l-4 ${
+            r.verdict === 'malicious' ? 'border-l-malicious' : r.verdict === 'suspicious' ? 'border-l-suspicious' : 'border-l-safe'
           }`}>
-            <div className="flex items-center justify-between">
-              <div>
-                <span className={`text-3xl font-bold ${
-                  r.verdict === 'malicious' ? 'text-red-400' :
-                  r.verdict === 'suspicious' ? 'text-yellow-400' :
-                  'text-green-400'
+            <div className="p-6 flex flex-col lg:flex-row lg:items-center gap-6">
+              <div className="flex-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2.5 mb-3">
+                  <VerdictBadge verdict={r.verdict} size="lg" />
+                  <span className="badge-neutral">{MODE_LABEL[scanMode] || scanMode}</span>
+                </div>
+                <p className="text-lg font-bold text-white tracking-tight break-all">{r.target || r.domain || input}</p>
+                <p className={`mt-1.5 text-sm font-semibold ${
+                  r.verdict === 'malicious' ? 'text-malicious' : r.verdict === 'suspicious' ? 'text-suspicious' : 'text-safe'
                 }`}>
-                  {r.verdict === 'malicious' ? '🔴 ' : r.verdict === 'suspicious' ? '🟡 ' : '🟢 '}
-                  {r.verdict.toUpperCase()}
-                </span>
-                <p className="text-gray-400 text-sm mt-1">
-                  {r.verdict === 'malicious' ? 'Threat detected — high risk' :
-                   r.verdict === 'suspicious' ? 'Suspicious indicators found' :
+                  {r.verdict === 'malicious' ? 'High-risk threat detected' :
+                   r.verdict === 'suspicious' ? 'Potential security risk detected' :
                    'No threats detected'}
                 </p>
               </div>
-              <div className="text-right">
-                <p className="text-2xl font-bold text-white">{r.risk_score}/100</p>
-                <p className="text-xs text-gray-400">Risk Score</p>
+              <div className="flex items-center gap-5 shrink-0">
+                <RiskScore value={r.risk_score ?? 0} size={100} />
+                <div className="space-y-2.5 text-sm min-w-[160px]">
+                  <div>
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-slate-400">Risk</span>
+                      <span className="text-white font-bold">{r.risk_score ?? 0}/100</span>
+                    </div>
+                    <RiskBar value={r.risk_score ?? 0} />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-slate-400">Confidence</span>
+                      <span className="text-white font-bold">{r.confidence_score ?? 0}%</span>
+                    </div>
+                    <RiskBar value={r.confidence_score ?? 0} />
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Stats Grid */}
+          {/* Key stats */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-[#1F3A5F] border border-[#2D5A8C] rounded-lg p-4">
-              <p className="text-gray-400 text-xs mb-1">Risk Score</p>
-              <p className={`text-xl font-bold ${getColor(r.risk_score, 60, 25)}`}>{r.risk_score}/100</p>
-            </div>
-            <div className="bg-[#1F3A5F] border border-[#2D5A8C] rounded-lg p-4">
-              <p className="text-gray-400 text-xs mb-1">Confidence</p>
-              <p className="text-xl font-bold text-blue-400">{r.confidence_score}%</p>
-            </div>
-            <div className="bg-[#1F3A5F] border border-[#2D5A8C] rounded-lg p-4">
-              <p className="text-gray-400 text-xs mb-1">Domain</p>
-              <p className="text-sm font-bold text-white truncate">{r.domain || 'N/A'}</p>
-            </div>
-            <div className="bg-[#1F3A5F] border border-[#2D5A8C] rounded-lg p-4">
-              <p className="text-gray-400 text-xs mb-1">IP Address</p>
-              <p className="text-sm font-bold text-white">{r.ip_address || 'N/A'}</p>
-            </div>
+            {[
+              { label: 'Risk Score', value: `${r.risk_score ?? 0}/100`, cls: getColor(r.risk_score) },
+              { label: 'Confidence', value: `${r.confidence_score ?? 0}%`, cls: 'text-brand' },
+              { label: 'Domain', value: r.domain || 'N/A', cls: 'text-slate-100', small: true },
+              { label: 'IP Address', value: r.ip_address || 'N/A', cls: 'text-slate-100', small: true }
+            ].map((s) => (
+              <div key={s.label} className="card p-4">
+                <p className="text-[11px] uppercase tracking-wider text-slate-400 mb-1.5">{s.label}</p>
+                <p className={`font-bold ${s.small ? 'text-sm truncate' : 'text-xl'} ${s.cls}`}>{s.value}</p>
+              </div>
+            ))}
           </div>
 
-          {/* Threat Details & Risk Breakdown */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Threat Details */}
-            <div className="bg-[#1F3A5F] border border-[#2D5A8C] rounded-lg p-6 space-y-4">
-              <h3 className="text-lg font-bold">🛡 Threat Details</h3>
-              <div className="space-y-3">
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-400">IP Address</span>
-                  <span className="text-white font-mono">{r.ip_address || 'N/A'}</span>
+          {/* Threat details + risk breakdown */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <SectionCard title="Threat Details" icon={Icons.network} subtitle="Network & connection intelligence">
+              <div className="space-y-3 text-sm">
+                <div className="flex justify-between gap-4">
+                  <span className="text-slate-400">IP Address</span>
+                  <span className="text-slate-100 font-mono break-all text-right">{r.ip_address || 'N/A'}</span>
                 </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-400">Domain</span>
-                  <span className="text-white">{r.domain || 'N/A'}</span>
+                <div className="flex justify-between gap-4">
+                  <span className="text-slate-400">Domain</span>
+                  <span className="text-slate-100 truncate">{r.domain || 'N/A'}</span>
                 </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-400">SSL Status</span>
-                  <span className={r.ssl?.valid ? 'text-green-400' : 'text-red-400'}>
-                    {r.ssl?.valid ? `✅ Valid (${r.ssl.issuer || 'Unknown'})` : '❌ Invalid'}
+                <div className="flex justify-between gap-4">
+                  <span className="text-slate-400">SSL Status</span>
+                  <span className={r.ssl?.valid ? 'text-safe font-semibold' : 'text-malicious font-semibold'}>
+                    {r.ssl?.valid ? `Valid${r.ssl.issuer ? ` · ${r.ssl.issuer}` : ''}` : 'Invalid'}
                   </span>
                 </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-400">SSL Expiry</span>
-                  <span className="text-white">{r.ssl?.expires || 'N/A'}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-400">Redirect Chain</span>
-                  <span className="text-white text-right max-w-[200px] truncate">
+                {r.ssl?.expires && (
+                  <div className="flex justify-between gap-4">
+                    <span className="text-slate-400">SSL Expiry</span>
+                    <span className="text-slate-100">{r.ssl.expires}</span>
+                  </div>
+                )}
+                <div className="flex justify-between gap-4">
+                  <span className="text-slate-400">Redirect Chain</span>
+                  <span className="text-slate-100 text-right max-w-[240px]">
                     {r.redirect_chain?.length > 0
                       ? r.redirect_chain.map((rd, i) => (
-                          <span key={i} className="block text-xs text-gray-300">
-                            {rd.code} {rd.url.substring(0, 50)}
-                          </span>
+                          <span key={i} className="block text-xs text-slate-300 break-all">{rd.code} · {rd.url}</span>
                         ))
                       : 'None'}
                   </span>
                 </div>
               </div>
-            </div>
+            </SectionCard>
 
-            {/* Risk Breakdown Bars */}
-            <div className="bg-[#1F3A5F] border border-[#2D5A8C] rounded-lg p-6 space-y-5">
-              <h3 className="text-lg font-bold">📊 Risk Breakdown</h3>
+            <SectionCard title="Risk Breakdown" icon={Icons.pulse} subtitle="Component-level threat scoring">
               {r.risk_breakdown ? (
-                <>
-                  <ProgressBar
-                    label="Phishing Risk"
-                    value={r.risk_breakdown.phishing || 0}
-                    color={getColor(r.risk_breakdown.phishing, 60, 25)}
-                  />
-                  <ProgressBar
-                    label="Malware Risk"
-                    value={r.risk_breakdown.malware || 0}
-                    color={getColor(r.risk_breakdown.malware, 60, 25)}
-                  />
-                  <ProgressBar
-                    label="Reputation Risk"
-                    value={r.risk_breakdown.reputation || 0}
-                    color={getColor(r.risk_breakdown.reputation, 60, 25)}
-                  />
-                </>
-              ) : (
-                <p className="text-gray-400 text-sm">Risk breakdown not available for this scan type.</p>
-              )}
-            </div>
-          </div>
-
-          {/* Explainable AI */}
-          <div className="bg-[#1F3A5F] border border-[#2D5A8C] rounded-lg p-6 space-y-4">
-            <h3 className="text-lg font-bold">🧠 AI Copilot Analysis</h3>
-            <div className="bg-[#0B1220] rounded-lg p-4">
-              <p className="text-white text-sm leading-relaxed">{r.insight || 'No analysis available.'}</p>
-            </div>
-
-            {/* Why Safe Reasons */}
-            {r.reasons && r.reasons.length > 0 && (
-              <div>
-                <p className="text-sm text-gray-400 mb-2">Why Safe:</p>
-                <ul className="space-y-1.5">
-                  {r.reasons.map((reason, i) => (
-                    <li key={i} className="flex items-center gap-2 text-sm text-green-400">
-                      <span>✓</span>
-                      <span>{reason}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {/* Trust Signals */}
-            {r.trust_signals && r.trust_signals.length > 0 && (
-              <div>
-                <p className="text-sm text-gray-400 mb-2">🔒 Security Signals:</p>
-                <div className="flex flex-wrap gap-2">
-                  {r.trust_signals.map((s, i) => (
-                    <span key={i} className="bg-green-500/10 border border-green-500/30 text-green-400 text-xs px-3 py-1 rounded-full">
-                      {s}
-                    </span>
+                <div className="space-y-5">
+                  {[
+                    { label: 'Phishing Risk', value: r.risk_breakdown.phishing || 0 },
+                    { label: 'Malware Risk', value: r.risk_breakdown.malware || 0 },
+                    { label: 'Reputation Risk', value: r.risk_breakdown.reputation || 0 }
+                  ].map((b) => (
+                    <div key={b.label}>
+                      <div className="flex justify-between text-sm mb-1.5">
+                        <span className="text-slate-300">{b.label}</span>
+                        <span className={`font-semibold ${getColor(b.value)}`}>{b.value}/100</span>
+                      </div>
+                      <div className="w-full bg-base rounded-full h-2 overflow-hidden">
+                        <div className={`h-full rounded-full ${getBarColor(b.value)} transition-all duration-700`} style={{ width: `${Math.min(100, b.value)}%` }} />
+                      </div>
+                    </div>
                   ))}
                 </div>
-              </div>
-            )}
+              ) : (
+                <p className="muted">Risk breakdown not available for this scan type.</p>
+              )}
+            </SectionCard>
           </div>
 
-          {/* Multi-Engine Results */}
-          <div className="bg-[#1F3A5F] border border-[#2D5A8C] rounded-lg p-6 space-y-4">
-            <h3 className="text-lg font-bold">⚡ Multi-Engine Scan</h3>
+          {/* Detection signals */}
+          {((r.findings && r.findings.length > 0) || (r.trust_signals && r.trust_signals.length > 0)) && (
+            <SectionCard title="Detection Signals" icon={Icons.alert} subtitle="Indicators identified by the analysis engine">
+              <div className="space-y-4">
+                {r.findings && r.findings.length > 0 && (
+                  <ul className="space-y-2">
+                    {r.findings.map((f, i) => (
+                      <li key={i} className="flex items-start gap-3 text-sm bg-base rounded-lg border border-line p-3">
+                        <span className="w-5 h-5 mt-0.5 rounded-md bg-malicious/15 text-malicious flex items-center justify-center shrink-0">
+                          <Icons.cross className="w-3 h-3" />
+                        </span>
+                        <span className="text-slate-200"><b className="text-white">{f.rule}:</b> {f.detail}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {r.trust_signals && r.trust_signals.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {r.trust_signals.map((s, i) => (
+                      <span key={i} className="inline-flex items-center gap-1.5 bg-safe/10 border border-safe/40 text-safe text-xs px-3 py-1 rounded-full font-medium">
+                        <Icons.lock className="w-3 h-3" /> {s}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </SectionCard>
+          )}
+
+          {/* AI Copilot — explanation */}
+          <SectionCard title="AI Copilot Analysis" icon={Icons.spark} subtitle="Explainable threat intelligence">
+            <div className="space-y-4">
+              <p className="text-slate-200 text-sm leading-relaxed">{r.insight || 'No analysis available.'}</p>
+
+              {r.reasons && r.reasons.length > 0 && (
+                <div>
+                  <p className="label">Why this verdict</p>
+                  <ul className="space-y-2">
+                    {r.reasons.map((reason, i) => (
+                      <li key={i} className="flex items-start gap-2.5 text-sm text-slate-200">
+                        <span className="w-4 h-4 mt-0.5 rounded-full bg-safe/15 flex items-center justify-center shrink-0">
+                          <Icons.check className="w-3 h-3 text-safe" />
+                        </span>
+                        {reason}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </SectionCard>
+
+          {/* Multi-engine */}
+          <SectionCard title="Multi-Engine Scan" icon={Icons.database} subtitle="Independent verification engines">
             <div className="space-y-2">
               {[
-                { name: 'SentinelAI Rule Engine', status: r.verdict, icon: '🛡' },
+                { name: 'Safe Link Sentinel Rule Engine', status: r.verdict, icon: Icons.shieldCheck },
                 ...(r.ml_analysis?.ml_verdict
-                  ? [{ name: 'AI / ML Classifier', status: r.ml_analysis.ml_verdict, icon: '🤖' }]
+                  ? [{ name: 'AI / ML Classifier', status: r.ml_analysis.ml_verdict, icon: Icons.scan }]
                   : []),
-                { name: 'SSL / TLS Check', status: r.ssl?.valid ? 'safe' : 'malicious', icon: '🔒' },
-                { name: 'Header Security Analysis', status: r.header_findings?.length > 0 ? 'suspicious' : 'safe', icon: '📋' },
+                { name: 'SSL / TLS Check', status: r.ssl?.valid ? 'safe' : 'malicious', icon: Icons.lock },
+                { name: 'Header Security Analysis', status: r.header_findings?.length > 0 ? 'suspicious' : 'safe', icon: Icons.shieldCheck }
               ].map((engine, i) => (
-                <div key={i} className="flex items-center justify-between bg-[#0B1220] rounded-lg px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <span>{engine.icon}</span>
-                    <span className="text-sm text-white">{engine.name}</span>
+                <div key={i} className="flex items-center justify-between bg-base rounded-lg px-4 py-3 border border-line">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <engine.icon />
+                    <span className="text-sm text-slate-200 truncate">{engine.name}</span>
                   </div>
-                  <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                    engine.status === 'malicious' ? 'bg-red-500/20 text-red-400' :
-                    engine.status === 'suspicious' ? 'bg-yellow-500/20 text-yellow-400' :
-                    'bg-green-500/20 text-green-400'
-                  }`}>
-                    {engine.status === 'malicious' ? 'Malicious' :
-                     engine.status === 'suspicious' ? 'Suspicious' : 'Safe'}
-                  </span>
+                  <VerdictBadge verdict={engine.status} />
                 </div>
               ))}
             </div>
             {r.ml_analysis?.ml_probabilities && (
-              <div className="bg-[#0B1220] rounded-lg p-4 space-y-2">
-                <p className="text-xs text-gray-400 font-semibold">ML Confidence Breakdown:</p>
-                <div className="flex gap-4">
+              <div className="mt-4 bg-base rounded-lg p-4 border border-line space-y-2">
+                <p className="text-xs text-slate-400 font-semibold uppercase tracking-wider">ML Confidence Breakdown</p>
+                <div className="flex flex-wrap gap-4">
                   {Object.entries(r.ml_analysis.ml_probabilities).map(([key, val]) => (
                     <div key={key} className="flex items-center gap-2">
-                      <span className="text-xs text-gray-400">{key}:</span>
-                      <span className={`text-xs font-bold ${getColor(val * 100, 60, 25)}`}>
-                        {Math.round(val * 100)}%
-                      </span>
+                      <span className="text-xs text-slate-400 capitalize">{key}:</span>
+                      <span className={`text-xs font-bold ${getColor(val * 100)}`}>{Math.round(val * 100)}%</span>
                     </div>
                   ))}
                 </div>
               </div>
             )}
-          </div>
+          </SectionCard>
 
           {/* Recommendation */}
           {r.recommendation && (
-            <div className="bg-[#1F3A5F] border border-[#2D5A8C] rounded-lg p-6">
-              <h3 className="text-lg font-bold mb-2">📌 Recommendation</h3>
-              <p className="text-white text-sm">{r.recommendation}</p>
-            </div>
+            <SectionCard title="Security Recommendations" icon={Icons.arrowRight} subtitle="Suggested action">
+              <p className="text-slate-200 text-sm leading-relaxed">{r.recommendation}</p>
+            </SectionCard>
           )}
 
-          {/* Findings */}
-          {r.findings && r.findings.length > 0 && (
-            <div className="bg-[#1F3A5F] border border-[#2D5A8C] rounded-lg p-6 space-y-3">
-              <h3 className="text-lg font-bold">⚠ Detailed Findings</h3>
-              <ul className="space-y-2">
-                {r.findings.map((f, i) => (
-                  <li key={i} className="flex items-start gap-2 text-sm text-gray-300 bg-[#0B1220] rounded-lg p-3">
-                    <span className="text-red-400 mt-0.5">•</span>
-                    <span><b className="text-white">{f.rule}:</b> {f.detail}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* Report Download */}
+          {/* Report download */}
           {r.report_url && (
             <div className="flex justify-end">
-              <a
-                href={r.report_url}
-                className="inline-flex items-center gap-2 bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-4 rounded-lg transition text-sm"
-              >
-                ⬇ Download Full Report
+              <a href={r.report_url} className="btn-primary">
+                <Icons.download className="w-4 h-4" /> Download Full Report
               </a>
             </div>
           )}
         </div>
       )}
-
-      <style>{`
-        @keyframes fadeIn {
-          from { opacity: 0; transform: translateY(8px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-      `}</style>
     </div>
   )
 }

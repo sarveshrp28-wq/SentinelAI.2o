@@ -10,7 +10,7 @@ from reportlab.lib.colors import HexColor, black, white, Color
 from reportlab.lib import colors
 import os
 
-OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Synopsis_SentinelAI.pdf")
+OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Synopsis_SAFE_LINK_SENTINEL.pdf")
 
 doc = SimpleDocTemplate(
     OUTPUT,
@@ -19,8 +19,8 @@ doc = SimpleDocTemplate(
     bottomMargin=0.8*inch,
     leftMargin=1*inch,
     rightMargin=1*inch,
-    title="Synopsis - SentinelAI",
-    author="SentinelAI Team",
+    title="Synopsis - SAFE LINK SENTINEL",
+    author="SAFE LINK SENTINEL Team",
 )
 
 styles = getSampleStyleSheet()
@@ -101,17 +101,17 @@ story.append(Paragraph("SYNOPSIS", ParagraphStyle(
     "Label", parent=title_style, fontSize=14, textColor=HexColor("#78909c"),
     spaceAfter=6,
 )))
-story.append(Paragraph("SentinelAI", title_style))
+story.append(Paragraph("SAFE LINK SENTINEL", title_style))
 story.append(Paragraph("AI-Powered Threat Intelligence Platform", subtitle_style))
 
 story.append(hr())
 story.append(spacer(20))
 
 info_table = Table(
-    [["Project Title", ":  SentinelAI - AI Threat Intelligence Platform"],
+    [["Project Title", ":  SAFE LINK SENTINEL - AI Threat Intelligence Platform"],
      ["Category",     ":  Cybersecurity / AI / Machine Learning"],
      ["Platform",     ":  Web (Flask + Python)"],
-     ["Submitted by", ":  SentinelAI Development Team"]],
+     ["Submitted by", ":  SAFE LINK SENTINEL Development Team"]],
     colWidths=[120, 380],
 )
 info_table.setStyle(TableStyle([
@@ -152,12 +152,12 @@ story.append(PageBreak())
 # ─── 1. SYNOPSIS ───
 story.append(heading("1. Synopsis"))
 story.append(para(
-    "SentinelAI is an AI-powered cybersecurity platform designed to scan, analyze, and report "
+    "Safe Link Sentinel is an AI-powered cybersecurity platform designed to scan, analyze, and report "
     "threats from URLs, emails, and QR codes in real-time. It combines rule-based detection, "
     "machine learning models, and AI-generated explanations (Copilot-style insights) to deliver "
     "a comprehensive threat intelligence solution. The system provides risk scoring (0-100), "
     "confidence levels, verdict classification (Safe / Suspicious / Malicious), and downloadable "
-    "PDF incident reports. SentinelAI operates fully offline with no external API dependencies, "
+    "PDF incident reports. Safe Link Sentinel operates fully offline with no external API dependencies, "
     "making it suitable for air-gapped and privacy-sensitive environments."
 ))
 story.append(spacer())
@@ -257,7 +257,7 @@ story.append(spacer())
 # ─── 6. DFD Level 0 ───
 story.append(heading("6. Data Flow Diagram - Level 0 (Context Diagram)"))
 story.append(para(
-    "The context diagram represents the entire SentinelAI system as a single process interacting "
+    "The context diagram represents the entire SAFE LINK SENTINEL system as a single process interacting "
     "with two external entities:"
 ))
 story.append(bullet("<b>User:</b> Provides URL, email text, or QR image as input. Receives scan results, "
@@ -376,7 +376,7 @@ story.append(spacer())
 # ─── 11. PROPOSED SYSTEM ───
 story.append(heading("11. Proposed System"))
 story.append(para(
-    "SentinelAI addresses the above limitations with a fully self-contained, offline-capable "
+    "SAFE LINK SENTINEL addresses the above limitations with a fully self-contained, offline-capable "
     "threat intelligence platform. The proposed system features:"
 ))
 story.append(bullet("<b>Hybrid Detection Engine:</b> Combines 40+ rule-based heuristics with a "

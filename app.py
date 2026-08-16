@@ -1,5 +1,5 @@
 """
-SentinelAI - Application Entrypoint
+Safe Link Sentinel - Application Entrypoint
 
 Run locally:
     python app.py

@@ -1,5 +1,5 @@
 """
-SentinelAI - Website Security Analyzer
+Safe Link Sentinel - Website Security Analyzer
 
 Checks (all using free/standard-library or open-source tools):
   1. SSL/TLS certificate validity, issuer, expiry (ssl + socket, stdlib)

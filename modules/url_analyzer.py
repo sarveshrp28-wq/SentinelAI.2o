@@ -1,5 +1,5 @@
 """
-SentinelAI - URL & Email Threat Detection Engine
+Safe Link Sentinel - URL & Email Threat Detection Engine
 
 Deterministic, rule-based scoring (no external ML API calls needed).
 Every finding is a (rule_id, description, weight) tuple so the AI

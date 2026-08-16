@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import { fetchHistory, getReport } from '../api'
+import { Icons } from './icons'
+import { VerdictBadge, EmptyState, LoadingState } from './ui'
 
 export default function Alerts() {
   const [alerts, setAlerts] = useState([])
@@ -10,8 +12,7 @@ export default function Alerts() {
     const loadAlerts = async () => {
       try {
         const data = await fetchHistory(200)
-        const threatScans = data.filter(s => s.verdict === 'malicious' || s.verdict === 'suspicious')
-        setAlerts(threatScans)
+        setAlerts(data.filter(s => s.verdict === 'malicious' || s.verdict === 'suspicious'))
       } finally {
         setLoading(false)
       }
@@ -25,35 +26,37 @@ export default function Alerts() {
   const maliciousCount = alerts.filter(a => a.verdict === 'malicious').length
   const suspiciousCount = alerts.filter(a => a.verdict === 'suspicious').length
 
-  const getVerdictBg = (v) => v === 'malicious' ? 'bg-red-500/20' : 'bg-yellow-500/20'
-  const getVerdictColor = (v) => v === 'malicious' ? 'text-red-400' : 'text-yellow-400'
+  const FILTERS = [
+    { key: 'malicious', label: `Malicious (${maliciousCount})`, cls: 'text-malicious', border: 'border-malicious/40', activeBg: 'bg-malicious/15' },
+    { key: 'suspicious', label: `Suspicious (${suspiciousCount})`, cls: 'text-suspicious', border: 'border-suspicious/40', activeBg: 'bg-suspicious/15' },
+    { key: 'all', label: 'All Threats', cls: 'text-slate-200', border: 'border-line-strong', activeBg: 'bg-panel-alt' }
+  ]
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-3xl font-bold">Security Alerts</h2>
-        <div className="flex items-center gap-2">
-          <span className="w-3 h-3 bg-red-500 rounded-full animate-pulse" />
-          <span className="text-sm text-red-400">{maliciousCount} Malicious</span>
-          <span className="text-gray-600">|</span>
-          <span className="text-sm text-yellow-400">{suspiciousCount} Suspicious</span>
+    <div className="p-6 lg:p-8 space-y-6 animate-fade-up">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl lg:text-3xl font-bold text-white tracking-tight">Threat Alerts</h2>
+          <p className="text-sm text-slate-400 mt-1">Detected malicious and suspicious activity across all scanners.</p>
+        </div>
+        <div className="flex items-center gap-2 rounded-lg bg-panel border border-line px-3 py-2 text-xs">
+          <span className="w-2 h-2 rounded-full bg-malicious animate-pulse" />
+          <span className="text-malicious font-semibold">{maliciousCount} Malicious</span>
+          <span className="text-slate-600">·</span>
+          <span className="text-suspicious font-semibold">{suspiciousCount} Suspicious</span>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="flex gap-2">
-        {[
-          { key: 'malicious', label: '🔴 Malicious' },
-          { key: 'suspicious', label: '🟡 Suspicious' },
-          { key: 'all', label: 'All Threats' },
-        ].map((f) => (
+      <div className="flex flex-wrap gap-2">
+        {FILTERS.map((f) => (
           <button
             key={f.key}
             onClick={() => setFilter(f.key)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition ${
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 border ${
               filter === f.key
-                ? 'bg-red-500/20 text-red-400 border border-red-500/50'
-                : 'bg-[#1F3A5F] text-gray-300 hover:bg-[#2D5A8C] border border-[#2D5A8C]'
+                ? `${f.activeBg} ${f.cls} ${f.border}`
+                : 'bg-panel border border-line text-slate-400 hover:text-slate-200'
             }`}
           >
             {f.label}
@@ -61,46 +64,47 @@ export default function Alerts() {
         ))}
       </div>
 
-      {loading && <p className="text-gray-400">Loading alerts...</p>}
+      {loading && <LoadingState label="Loading alerts…" />}
 
       {!loading && filtered.length === 0 && (
-        <div className="bg-[#1F3A5F] border border-green-500/50 bg-green-500/10 rounded-lg p-8 text-center">
-          <p className="text-4xl mb-3">🛡</p>
-          <p className="text-green-400 font-semibold text-lg">No security threats detected</p>
-          <p className="text-gray-400 text-sm mt-2">
-            {filter === 'all' ? 'All scans are clean and safe to proceed' : `No ${filter} threats found`}
-          </p>
-        </div>
+        <EmptyState
+          icon={Icons.check}
+          title="No security threats detected"
+          message={filter === 'all' ? 'All scans are currently clean.' : `No ${filter} threats found.`}
+          action={<span className="badge-safe"><Icons.check className="w-3 h-3" /> All Clear</span>}
+        />
       )}
 
       {!loading && filtered.length > 0 && (
         <div className="space-y-3">
-          {filtered.map((alert, i) => (
+          {filtered.map((alert) => (
             <div
-              key={alert.id || i}
-              className={`border rounded-lg p-4 ${getVerdictBg(alert.verdict)} ${
-                alert.verdict === 'malicious' ? 'border-red-500/50' : 'border-yellow-500/50'
+              key={alert.id}
+              className={`card p-4 lg:p-5 border-l-4 ${
+                alert.verdict === 'malicious' ? 'border-l-malicious' : 'border-l-suspicious'
               }`}
             >
               <div className="flex items-start gap-4">
-                <div className="text-2xl mt-1">{alert.verdict === 'malicious' ? '🔴' : '🟡'}</div>
+                <div className={`shrink-0 w-10 h-10 rounded-xl flex items-center justify-center ${
+                  alert.verdict === 'malicious' ? 'bg-malicious/15 text-malicious' : 'bg-suspicious/15 text-suspicious'
+                }`}>
+                  {alert.verdict === 'malicious' ? <Icons.cross className="w-5 h-5" /> : <Icons.warn className="w-5 h-5" />}
+                </div>
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-3">
-                    <h3 className={`font-semibold ${getVerdictColor(alert.verdict)}`}>
-                      {alert.verdict.toUpperCase()}
-                    </h3>
-                    <span className="text-xs text-gray-500 bg-[#0B1220] px-2 py-0.5 rounded">
-                      {alert.scan_type}
-                    </span>
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <VerdictBadge verdict={alert.verdict} />
+                    <span className="badge-neutral">{alert.scan_type}</span>
                   </div>
-                  <p className="text-gray-300 text-sm mt-1 truncate">{alert.target}</p>
-                  <div className="flex flex-wrap gap-x-6 gap-y-1 mt-2 text-xs text-gray-400">
-                    <span>Risk: <span className={`font-semibold ${getVerdictColor(alert.verdict)}`}>{alert.risk_score}/100</span></span>
-                    <span>Confidence: <span className="text-blue-400 font-semibold">{alert.confidence_score}%</span></span>
+                  <p className="text-slate-300 text-sm mt-2 truncate">{alert.target}</p>
+                  <div className="flex flex-wrap gap-x-6 gap-y-1 mt-2.5 text-xs text-slate-400">
+                    <span>
+                      Risk: <b className={alert.verdict === 'malicious' ? 'text-malicious' : 'text-suspicious'}>{alert.risk_score}/100</b>
+                    </span>
+                    <span>Confidence: <b className="text-brand">{alert.confidence_score}%</b></span>
                     <span>{new Date(alert.created_at).toLocaleString()}</span>
                     {alert.report_path && (
-                      <a href={getReport(alert.id)} className="text-blue-400 hover:text-blue-300 underline">
-                        ⬇ PDF Report
+                      <a href={getReport(alert.id)} className="inline-flex items-center gap-1 text-brand hover:text-brand-strong transition-colors font-medium">
+                        <Icons.download className="w-3.5 h-3.5" /> PDF Report
                       </a>
                     )}
                   </div>

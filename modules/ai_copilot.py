@@ -1,5 +1,5 @@
 """
-SentinelAI - AI Security Copilot (ML-Enhanced)
+Safe Link Sentinel - AI Security Copilot (ML-Enhanced)
 
 Generates contextual, findings-driven security explanations.
 Each verdict produces a unique insight based on exactly what

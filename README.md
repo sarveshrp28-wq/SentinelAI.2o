@@ -1,4 +1,4 @@
-# SentinelAI (Python Edition)
+# SAFE LINK SENTINEL (Python Edition)
 
 A fully free, open-source, Python-only phishing & threat detection platform.
 No paid APIs, no external services required — everything runs on
@@ -34,7 +34,7 @@ deterministic rule engines and the Python standard library / free packages.
 ## Project Structure
 
 ```
-SentinelAI/
+SAFE_LINK_SENTINEL/
 ├── app.py                  # Flask app factory / entrypoint
 ├── config.py                # Central configuration
 ├── database.py               # SQLite data layer
@@ -85,10 +85,10 @@ This repository includes two PDF generators for academic or submission-ready doc
 
 ```bash
 python generate_synopsis.py
-# produces Synopsis_SentinelAI.pdf
+# produces Synopsis_SAFE_LINK_SENTINEL.pdf
 
 python generate_project_documentation.py
-# produces SentinelAI_Project_Documentation.pdf
+# produces SAFE_LINK_SENTINEL_Project_Documentation.pdf
 ```
 
 Both scripts use ReportLab to create a ready-to-submit project synopsis and full documentation report.

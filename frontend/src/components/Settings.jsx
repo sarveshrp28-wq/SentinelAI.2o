@@ -1,4 +1,31 @@
 import { useState } from 'react'
+import { Icons } from './icons'
+import { SectionCard } from './ui'
+
+function Toggle({ checked, onChange, label, hint }) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div>
+        <p className="text-sm font-medium text-slate-200">{label}</p>
+        {hint && <p className="text-xs text-slate-500 mt-0.5">{hint}</p>}
+      </div>
+      <button
+        role="switch"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className={`relative w-11 h-6 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 ${
+          checked ? 'bg-brand' : 'bg-panel-alt border border-line'
+        }`}
+      >
+        <span
+          className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
+            checked ? 'translate-x-5' : ''
+          }`}
+        />
+      </button>
+    </div>
+  )
+}
 
 export default function Settings() {
   const [settings, setSettings] = useState({
@@ -13,92 +40,75 @@ export default function Settings() {
   }
 
   const handleSave = () => {
-    localStorage.setItem('sentinelai_settings', JSON.stringify(settings))
+    localStorage.setItem('safe_link_sentinel_settings', JSON.stringify(settings))
     alert('Settings saved successfully!')
   }
 
   return (
-    <div className="p-6 space-y-6">
-      <h2 className="text-3xl font-bold">Settings</h2>
-
-      <div className="space-y-6 max-w-2xl">
-        {/* Notifications */}
-        <div className="bg-[#1F3A5F] border border-[#2D5A8C] rounded-lg p-6">
-          <h3 className="text-lg font-semibold mb-4">Notifications</h3>
-          <label className="flex items-center gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={settings.notifications}
-              onChange={(e) => handleChange('notifications', e.target.checked)}
-              className="w-5 h-5"
-            />
-            <span>Enable email notifications for high-risk detections</span>
-          </label>
-        </div>
-
-        {/* Auto Scan */}
-        <div className="bg-[#1F3A5F] border border-[#2D5A8C] rounded-lg p-6">
-          <h3 className="text-lg font-semibold mb-4">Auto Scan</h3>
-          <label className="flex items-center gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={settings.autoScan}
-              onChange={(e) => handleChange('autoScan', e.target.checked)}
-              className="w-5 h-5"
-            />
-            <span>Automatically scan URLs from clipboard</span>
-          </label>
-        </div>
-
-        {/* Theme */}
-        <div className="bg-[#1F3A5F] border border-[#2D5A8C] rounded-lg p-6">
-          <h3 className="text-lg font-semibold mb-4">Theme</h3>
-          <label className="flex items-center gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={settings.darkMode}
-              onChange={(e) => handleChange('darkMode', e.target.checked)}
-              className="w-5 h-5"
-            />
-            <span>Dark Mode (Enabled)</span>
-          </label>
-        </div>
-
-        {/* Data Retention */}
-        <div className="bg-[#1F3A5F] border border-[#2D5A8C] rounded-lg p-6">
-          <h3 className="text-lg font-semibold mb-4">Data Retention</h3>
-          <div className="space-y-3">
-            <label className="block text-sm text-gray-400">Keep scan history for (days)</label>
-            <input
-              type="number"
-              value={settings.dataRetention}
-              onChange={(e) => handleChange('dataRetention', parseInt(e.target.value))}
-              className="w-full bg-[#0B1220] border border-[#2D5A8C] rounded px-3 py-2 text-white focus:outline-none focus:border-green-500"
-              min="1"
-              max="365"
-            />
-          </div>
-        </div>
-
-        {/* Save Button */}
-        <button
-          onClick={handleSave}
-          className="w-full bg-green-500 hover:bg-green-600 text-white font-semibold py-3 rounded-lg transition"
-        >
-          Save Settings
-        </button>
+    <div className="p-6 lg:p-8 space-y-6 animate-fade-up max-w-4xl">
+      <div>
+        <h2 className="text-2xl lg:text-3xl font-bold text-white tracking-tight">Settings</h2>
+        <p className="text-sm text-slate-400 mt-1">Configure your Safe Link Sentinel experience.</p>
       </div>
 
-      {/* API Key Section */}
-      <div className="bg-[#1F3A5F] border border-[#2D5A8C] rounded-lg p-6 max-w-2xl">
-        <h3 className="text-lg font-semibold mb-4">API Key</h3>
-        <p className="text-sm text-gray-400 mb-4">Use this key for API authentication</p>
-        <div className="bg-[#0B1220] rounded p-3 font-mono text-sm text-gray-300 break-all">
-          sk_sentinelai_default_key_123456
-        </div>
-        <button className="mt-3 bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded text-sm transition">
-          Regenerate Key
+      <div className="space-y-6">
+        <SectionCard title="Notifications" icon={Icons.alert} subtitle="Alert preferences">
+          <Toggle
+            checked={settings.notifications}
+            onChange={(v) => handleChange('notifications', v)}
+            label="Email notifications"
+            hint="Enable notifications for high-risk detections"
+          />
+        </SectionCard>
+
+        <SectionCard title="Auto Scan" icon={Icons.scan} subtitle="Automation">
+          <Toggle
+            checked={settings.autoScan}
+            onChange={(v) => handleChange('autoScan', v)}
+            label="Auto-scan clipboard URLs"
+            hint="Automatically scan URLs copied to the clipboard"
+          />
+        </SectionCard>
+
+        <SectionCard title="Appearance" icon={Icons.dashboard} subtitle="Display preferences">
+          <Toggle
+            checked={settings.darkMode}
+            onChange={(v) => handleChange('darkMode', v)}
+            label="Dark mode"
+            hint="The Safe Link Sentinel security theme"
+          />
+        </SectionCard>
+
+        <SectionCard title="Data Retention" icon={Icons.database} subtitle="Storage settings">
+          <label className="label" htmlFor="retention">Keep scan history for (days)</label>
+          <input
+            id="retention"
+            type="number"
+            value={settings.dataRetention}
+            onChange={(e) => handleChange('dataRetention', parseInt(e.target.value) || 0)}
+            className="input sm:max-w-[220px]"
+            min="1"
+            max="365"
+          />
+        </SectionCard>
+
+        <button onClick={handleSave} className="btn-primary w-full sm:w-auto">
+          <Icons.check className="w-4 h-4" /> Save Settings
         </button>
+
+        <SectionCard title="API Key" icon={Icons.lock} subtitle="Authentication">
+          <p className="muted mb-4">Use this key for API authentication.</p>
+          <div className="bg-base rounded-lg border border-line p-3.5 font-mono text-sm text-slate-300 break-all flex items-center justify-between gap-3">
+            <span>sk_safelinksentinel_default_key_123456</span>
+            <button onClick={() => navigator.clipboard.writeText('sk_safelinksentinel_default_key_123456')} className="btn-ghost shrink-0 !px-2.5 !py-1.5" title="Copy key">
+              <Icons.copy className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="mt-4 flex items-center gap-2 rounded-lg bg-safe/10 border border-safe/25 px-4 py-3 text-sm text-safe">
+            <Icons.shieldCheck className="w-4 h-4 shrink-0" />
+            API keys are generated locally and never leave your device.
+          </div>
+        </SectionCard>
       </div>
     </div>
   )

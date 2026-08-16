@@ -1,5 +1,5 @@
 """
-SentinelAI - Central Configuration
+Safe Link Sentinel - Central Configuration
 All settings are environment-driven. No paid API keys are required —
 the project works fully offline using rule-based detection engines.
 """

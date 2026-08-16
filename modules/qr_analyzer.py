@@ -1,5 +1,5 @@
 """
-SentinelAI - QR Code Phishing Detection
+Safe Link Sentinel - QR Code Phishing Detection
 
 Decodes uploaded QR code images with pyzbar and runs any embedded
 URL through the same rule-based URL analyzer used elsewhere in the

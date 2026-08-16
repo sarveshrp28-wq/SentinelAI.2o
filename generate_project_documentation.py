@@ -2,12 +2,12 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import cm
 from reportlab.pdfgen import canvas
 
-OUTPUT_FILE = "SentinelAI_Project_Synopsis.pdf"
+OUTPUT_FILE = "SAFE_LINK_SENTINEL_Project_Synopsis.pdf"
 
 content = {
-    "title": "SentinelAI Project Synopsis",
+    "title": "SAFE LINK SENTINEL Project Synopsis",
     "synopsis": (
-        "SentinelAI is a full-stack Python cybersecurity platform for phishing and threat detection. "
+        "SAFE LINK SENTINEL is a full-stack Python cybersecurity platform for phishing and threat detection. "
         "It supports URL scans, website security checks, QR analysis, password strength evaluation, "
         "and generates incident reports in PDF format."
     ),
@@ -16,7 +16,7 @@ content = {
         "It currently supports URL, message, QR code, website, and password scanning through rule-based analysis and supplemental ML scoring."
     ),
     "dfd_0": (
-        "DFD Level 0 depicts the SentinelAI platform as a single process accepting scan requests from the user and returning scan results. "
+        "DFD Level 0 depicts the SAFE LINK SENTINEL platform as a single process accepting scan requests from the user and returning scan results. "
         "The system stores scan history and reports in SQLite and communicates with the frontend dashboard."
     ),
     "dfd_1": (
@@ -99,7 +99,7 @@ def draw_dfd_diagram(c, x, y):
     width = 6 * cm
     height = 2 * cm
     c.rect(x, y - height, width, height)
-    c.drawString(x + 0.3 * cm, y - 0.8 * cm, "SentinelAI Security")
+    c.drawString(x + 0.3 * cm, y - 0.8 * cm, "SAFE LINK SENTINEL Security")
     c.drawString(x + 0.3 * cm, y - 1.4 * cm, "Platform")
     c.rect(x + 9 * cm, y - height, width, height)
     c.drawString(x + 9.3 * cm, y - 0.8 * cm, "SQLite")
@@ -121,7 +121,7 @@ def generate_pdf():
     c.drawString(margin, y, content["title"])
     y -= 30
     c.setFont("Helvetica", 11)
-    y = draw_text(c, "Generated for SentinelAI project documentation.", margin, y, width - 2 * margin)
+    y = draw_text(c, "Generated for SAFE LINK SENTINEL project documentation.", margin, y, width - 2 * margin)
     y -= 24
 
     for section in [
@@ -130,7 +130,7 @@ def generate_pdf():
     ]:
         y = draw_section(c, section[0], section[1], margin, y, width - 2 * margin, height)
 
-    y = draw_section(c, "DFD Diagram", "The following diagram shows the main data flows in the SentinelAI system.", margin, y, width - 2 * margin, height)
+    y = draw_section(c, "DFD Diagram", "The following diagram shows the main data flows in the SAFE LINK SENTINEL system.", margin, y, width - 2 * margin, height)
     y = draw_dfd_diagram(c, margin, y)
     if y < margin + 100:
         c.showPage()

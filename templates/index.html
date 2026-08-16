@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Threat Scanner — SentinelAI{% endblock %}
+{% block title %}Threat Scanner — Safe Link Sentinel{% endblock %}
 {% block topbar_title %}🛡 AI Threat Scanner{% endblock %}
 {% block content %}
 <div class="scan-grid">
@@ -12,7 +12,7 @@
     </div>
 
     <div class="tab-panel" id="panel-url">
-      <input type="text" id="url-input" placeholder="Paste suspicious URL...">
+      <input type="text" id="url-input" placeholder="Paste suspicious URL..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" dir="ltr">
       <button class="btn primary" id="url-scan-btn">Scan Now</button>
     </div>
 
