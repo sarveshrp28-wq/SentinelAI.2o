@@ -1,5 +1,6 @@
+import { useToast } from '../toast'
 import { Icons } from './icons'
-import { SectionCard } from './ui'
+import { PageHeader, SectionCard } from './ui'
 
 const endpoints = [
   { method: 'POST', path: '/api/scan/url', desc: 'Scan a URL for phishing threats', body: '{"url": "https://example.com"}' },
@@ -13,51 +14,89 @@ const endpoints = [
 ]
 
 export default function APIAccess() {
-  return (
-    <div className="p-6 lg:p-8 space-y-6 animate-fade-up">
-      <div>
-        <h2 className="text-2xl lg:text-3xl font-bold text-white tracking-tight">API Access</h2>
-        <p className="text-sm text-slate-400 mt-1">Integrate Safe Link Sentinel threat scanning into your own applications.</p>
-      </div>
+  const { toast } = useToast()
+  const baseUrl = `${window.location.origin}/api`
+  const curlExample = `curl -X POST ${baseUrl}/scan/url \\
+  -H "Content-Type: application/json" \\
+  -d '{"url": "https://example.com"}'`
 
-      <div className="card p-5 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="label mb-1.5">Base URL</p>
-          <code className="text-brand font-mono text-sm">{window.location.origin}/api</code>
-        </div>
-        <button onClick={() => navigator.clipboard.writeText(`${window.location.origin}/api`)} className="btn-ghost">
-          <Icons.copy className="w-4 h-4" /> Copy
-        </button>
-      </div>
+  const copyText = async (value, label) => {
+    try {
+      await navigator.clipboard.writeText(value)
+      toast(`${label} copied to clipboard`)
+    } catch {
+      toast('Clipboard access was blocked by your browser', 'error')
+    }
+  }
+
+  return (
+    <div className="space-y-6 p-4 sm:p-6 lg:p-8">
+      <PageHeader
+        eyebrow="Integration"
+        title="API Access"
+        description="Integrate Safe Link Sentinel threat scanning into your own applications."
+        icon={Icons.plug}
+      />
+
+      <SectionCard
+        title="Base URL"
+        icon={Icons.globe}
+        subtitle="Local service endpoint"
+        actions={
+          <button type="button" onClick={() => copyText(baseUrl, 'Base URL')} className="btn-ghost shrink-0">
+            <Icons.copy className="h-4 w-4" /> Copy base URL
+          </button>
+        }
+      >
+        <code className="block overflow-x-auto whitespace-nowrap font-mono text-sm text-brand scrollbar-thin">{baseUrl}</code>
+      </SectionCard>
 
       <SectionCard title="Endpoints" icon={Icons.plug} subtitle="REST API reference">
         <div className="space-y-3">
-          {endpoints.map((ep, i) => (
-            <div key={i} className="flex items-start gap-4 bg-base rounded-xl border border-line p-4">
-              <span className={`px-3 py-1 rounded-md text-xs font-bold whitespace-nowrap ${
-                ep.method === 'GET' ? 'bg-brand/10 text-brand border border-brand/25' : 'bg-safe/10 text-safe border border-safe/25'
-              }`}>
-                {ep.method}
-              </span>
-              <div className="flex-1 min-w-0">
-                <p className="font-mono text-sm text-slate-200">{ep.path}</p>
-                <p className="text-sm text-slate-500 mt-1">{ep.desc}</p>
-                {ep.body !== 'N/A' && (
-                  <div className="mt-3 bg-panel rounded-lg p-3 text-xs text-slate-300 font-mono overflow-x-auto border border-line">
-                    {ep.body}
-                  </div>
-                )}
+          {endpoints.map((ep) => (
+            <div key={ep.path} className="rounded-xl border border-line/60 bg-panel-alt/40 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className={`badge shrink-0 ${
+                    ep.method === 'GET' ? 'border-brand/30 bg-brand/10 text-brand' : 'border-safe/30 bg-safe/10 text-safe'
+                  }`}>
+                    {ep.method}
+                  </span>
+                  <code className="break-all font-mono text-sm text-strong">{ep.path}</code>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copyText(`${baseUrl}${ep.path}`, ep.path)}
+                  className="icon-btn shrink-0"
+                  aria-label={`Copy ${ep.path}`}
+                  title="Copy full endpoint URL"
+                >
+                  <Icons.copy className="h-4 w-4" />
+                </button>
               </div>
+              <p className="mt-2 text-sm text-slate-400">{ep.desc}</p>
+              {ep.body !== 'N/A' && (
+                <div className="mt-3 overflow-x-auto rounded-lg border border-line/60 bg-panel-deep p-3 font-mono text-xs text-slate-300 scrollbar-thin">
+                  {ep.body}
+                </div>
+              )}
             </div>
           ))}
         </div>
       </SectionCard>
 
-      <SectionCard title="Example Request" icon={Icons.scan} subtitle="cURL">
-        <pre className="bg-panel rounded-lg p-4 text-xs text-slate-300 overflow-x-auto border border-line leading-relaxed font-mono">
-{`curl -X POST ${window.location.origin}/api/scan/url \\
-  -H "Content-Type: application/json" \\
-  -d '{"url": "https://example.com"}'`}
+      <SectionCard
+        title="Example Request"
+        icon={Icons.terminal}
+        subtitle="cURL"
+        actions={
+          <button type="button" onClick={() => copyText(curlExample, 'cURL example')} className="btn-ghost shrink-0">
+            <Icons.copy className="h-4 w-4" /> Copy
+          </button>
+        }
+      >
+        <pre className="overflow-x-auto rounded-lg border border-line/60 bg-panel-deep p-4 font-mono text-xs leading-relaxed text-slate-300 scrollbar-thin">
+{curlExample}
         </pre>
       </SectionCard>
     </div>

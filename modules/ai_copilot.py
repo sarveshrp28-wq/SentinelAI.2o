@@ -111,23 +111,35 @@ def _recommendation(verdict: str) -> str:
     return recommendations.get(verdict, recommendations["safe"])
 
 
-def _trust_signals(result: dict) -> list:
-    """Extract positive trust signals from the scan result."""
+def _trust_signals(result: dict, kind: str = "item") -> list:
     signals = []
     target = result.get("target", "")
     findings = result.get("findings", [])
     rule_ids = {f.get("rule") for f in findings}
+    has_domain = bool(result.get("domain") or result.get("hostname")) or target.startswith(("http://", "https://"))
 
-    if target.startswith("https://") or target.startswith("https:"):
-        signals.append("HTTPS Enabled")
-    if "no_https" not in rule_ids:
-        signals.append("Connection uses encryption")
-    if not any(f.get("weight", 0) > 20 for f in findings):
-        signals.append("No high-risk indicators found")
-    if "brand_impersonation" not in rule_ids:
-        signals.append("No brand impersonation detected")
-    if "suspicious_tld" not in rule_ids:
-        signals.append("Domain uses a standard top-level domain")
+    if has_domain:
+        if target.startswith("https://") or target.startswith("https:"):
+            signals.append("HTTPS Enabled")
+        if "no_https" not in rule_ids:
+            signals.append("Connection uses encryption")
+        if not any(f.get("weight", 0) > 20 for f in findings):
+            signals.append("No high-risk indicators found")
+        if "brand_impersonation" not in rule_ids:
+            signals.append("No brand impersonation detected")
+        if "suspicious_tld" not in rule_ids:
+            signals.append("Domain uses a standard top-level domain")
+    else:
+        if "urgency_language" not in rule_ids:
+            signals.append("No urgency or threat language detected")
+        if not rule_ids & {"credential_request", "otp_request", "sensitive_data_request"}:
+            signals.append("No password or OTP request detected")
+        if "financial_fraud" not in rule_ids:
+            signals.append("No financial-fraud indicators detected")
+        if not rule_ids & {"embedded_link_risk", "suspicious_domain", "malicious_redirect"}:
+            signals.append("No suspicious embedded links detected")
+        if not any(f.get("weight", 0) > 20 for f in findings):
+            signals.append("No high-risk indicators found")
 
     return signals[:4]
 
@@ -153,7 +165,7 @@ def explain(scan_result: dict, kind: str = "item") -> dict:
 
     insight = _contextual_insight(verdict, risk, findings, kind)
     recommendation = _recommendation(verdict)
-    signals = _trust_signals(scan_result)
+    signals = _trust_signals(scan_result, kind)
 
     result = {
         "insight": insight,

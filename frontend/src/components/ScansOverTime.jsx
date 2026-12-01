@@ -1,59 +1,51 @@
 import {
-  LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid
+  CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis
 } from 'recharts'
+import { formatDay } from '../utils/analytics'
+import { ChartTooltip, SectionCard } from './ui'
 import { Icons } from './icons'
 
-const tooltipStyle = {
-  backgroundColor: '#131E36',
-  border: '1px solid rgba(148,163,184,0.38)',
-  borderRadius: 10,
-  fontSize: 12,
-  color: '#E2E8F0',
-  boxShadow: '0 12px 30px -12px rgba(0,0,0,0.6)'
-}
-
-export default function ScansOverTime({ byDay = [] }) {
-  const data = byDay.map((d) => ({
-    name: d.day,
-    scans: d.count,
-    threats: d.malicious ?? 0
+export default function ScansOverTime({ byDay = [], compact = false }) {
+  const data = byDay.map((item) => ({
+    date: formatDay(item.day),
+    scans: Number(item.count) || 0,
+    threats: Number(item.malicious) || 0
   }))
+  const height = compact ? 170 : 230
 
   return (
-    <div className="card p-5 h-full">
-      <div className="flex items-center gap-2.5 mb-4">
-        <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-panel-alt border border-line text-slate-300">
-          <Icons.pulse className="w-4 h-4" />
-        </span>
-        <div>
-          <h3 className="text-sm font-semibold text-white leading-tight">Scans Over Time</h3>
-          <p className="text-[11px] text-slate-400">Total scans and threats · last 14 days</p>
-        </div>
-      </div>
+    <SectionCard
+      title="Scan Volume"
+      icon={Icons.pulse}
+      subtitle="Total scans and malicious findings by day"
+      className="h-full"
+    >
       {data.length === 0 ? (
-        <div className="h-[250px] flex items-center justify-center">
-          <p className="muted">No scan data yet.</p>
+        <div className={`flex items-center justify-center ${compact ? 'h-40' : 'h-[230px]'}`}>
+          <p className="muted">No scan history yet.</p>
         </div>
       ) : (
-        <ResponsiveContainer width="100%" height={250}>
-          <LineChart data={data} margin={{ top: 5, right: 8, left: -18, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.12)" vertical={false} />
-            <XAxis dataKey="name" stroke="#94a3b8" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
-            <YAxis stroke="#94a3b8" tick={{ fontSize: 11 }} allowDecimals={false} axisLine={false} tickLine={false} />
-            <Tooltip contentStyle={tooltipStyle} labelFormatter={(l) => `📅 ${l}`} cursor={{ stroke: 'rgba(148,163,184,0.3)' }} />
-            <Line
-              type="monotone" dataKey="scans" name="Scans" stroke="#22D3EE" strokeWidth={2.5}
-              dot={{ fill: '#131E36', stroke: '#22D3EE', strokeWidth: 2, r: 3 }}
-              activeDot={{ r: 5, fill: '#22D3EE', stroke: '#fff' }}
-            />
-            <Line
-              type="monotone" dataKey="threats" name="Threats" stroke="#F87171" strokeWidth={2} strokeDasharray="5 3"
-              dot={{ fill: '#131E36', stroke: '#F87171', strokeWidth: 2, r: 3 }}
-              activeDot={{ r: 5, fill: '#F87171', stroke: '#fff' }}
-            />
-          </LineChart>
-        </ResponsiveContainer>
+        <div className="w-full" style={{ height }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={data} margin={{ top: 5, right: 8, left: -22, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 4" stroke="rgb(var(--line) / 0.18)" vertical={false} />
+              <XAxis dataKey="date" tick={{ fontSize: 10, fill: 'rgb(var(--slate-400))' }} axisLine={false} tickLine={false} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: 'rgb(var(--slate-400))' }} axisLine={false} tickLine={false} />
+              <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'rgb(var(--line) / 0.5)', strokeDasharray: '3 3' }} />
+              <Line
+                type="monotone" dataKey="scans" name="Scans" stroke="rgb(var(--brand))" strokeWidth={2.5}
+                dot={{ fill: 'rgb(var(--panel))', stroke: 'rgb(var(--brand))', strokeWidth: 2, r: 3 }}
+                activeDot={{ r: 5, fill: 'rgb(var(--brand))', stroke: 'rgb(var(--strong))' }}
+              />
+              <Line
+                type="monotone" dataKey="threats" name="Threats" stroke="rgb(var(--malicious))" strokeWidth={2} strokeDasharray="5 3"
+                dot={{ fill: 'rgb(var(--panel))', stroke: 'rgb(var(--malicious))', strokeWidth: 2, r: 3 }}
+                activeDot={{ r: 5, fill: 'rgb(var(--malicious))', stroke: 'rgb(var(--strong))' }}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
       )}
-    </div>
+    </SectionCard>
   )
 }

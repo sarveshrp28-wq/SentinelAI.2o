@@ -8,6 +8,7 @@ serverless platforms with a writable /tmp mount).
 
 import sqlite3
 import json
+import ipaddress
 from datetime import datetime
 from contextlib import contextmanager
 
@@ -100,6 +101,77 @@ def get_recent_scans(limit=50):
         return [dict(r) for r in cur.fetchall()]
 
 
+def get_latest_website_scan():
+    with db_cursor() as cur:
+        cur.execute("""
+            SELECT * FROM website_scans
+            ORDER BY created_at DESC, id DESC
+            LIMIT 1
+        """)
+        row = cur.fetchone()
+        return dict(row) if row else None
+
+
+def get_website_finding_count():
+    total = 0
+    with db_cursor() as cur:
+        cur.execute("SELECT findings_json FROM scans WHERE scan_type = 'website'")
+        for row in cur.fetchall():
+            try:
+                findings = json.loads(row["findings_json"] or "[]")
+            except (TypeError, ValueError):
+                continue
+            if isinstance(findings, list):
+                total += len(findings)
+    return total
+
+
+def get_impacted_count():
+    with db_cursor() as cur:
+        cur.execute("SELECT COUNT(DISTINCT target) as count FROM scans")
+        return cur.fetchone()["count"]
+
+
+def get_critical_count():
+    with db_cursor() as cur:
+        cur.execute("""
+            SELECT COUNT(*) as count
+            FROM scans
+            WHERE verdict = 'malicious' AND risk_score >= 80
+        """)
+        return cur.fetchone()["count"]
+
+
+def get_local_ip_activity():
+    """Return structured IP observations from findings_json, if any."""
+    activity = []
+    with db_cursor() as cur:
+        cur.execute("SELECT target, findings_json, created_at FROM scans")
+        for row in cur.fetchall():
+            try:
+                findings = json.loads(row["findings_json"] or "[]")
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(findings, list):
+                continue
+            for finding in findings:
+                if not isinstance(finding, dict):
+                    continue
+                ip = finding.get("ip") or finding.get("source_ip") or finding.get("sourceIp")
+                if not isinstance(ip, str):
+                    continue
+                try:
+                    ipaddress.ip_address(ip)
+                except ValueError:
+                    continue
+                activity.append({
+                    "ip": ip,
+                    "target": row["target"],
+                    "created_at": row["created_at"],
+                })
+    return activity
+
+
 def get_stats():
     """Aggregate stats for the dashboard."""
     with db_cursor() as cur:
@@ -112,19 +184,61 @@ def get_stats():
         cur.execute("SELECT scan_type, COUNT(*) as count FROM scans GROUP BY scan_type")
         by_type = {r["scan_type"]: r["count"] for r in cur.fetchall()}
 
+        for verdict in ("safe", "suspicious", "malicious"):
+            by_verdict.setdefault(verdict, 0)
+
         cur.execute("""
             SELECT DATE(created_at) as day,
                    COUNT(*) as count,
-                   SUM(CASE WHEN verdict = 'malicious' THEN 1 ELSE 0 END) as malicious
+                   SUM(CASE WHEN verdict = 'malicious' THEN 1 ELSE 0 END) as malicious,
+                   SUM(CASE WHEN verdict = 'safe' THEN 1 ELSE 0 END) as safe,
+                   SUM(CASE WHEN verdict = 'suspicious' THEN 1 ELSE 0 END) as suspicious
             FROM scans
             GROUP BY DATE(created_at)
             ORDER BY day DESC
             LIMIT 14
         """)
-        by_day = [{"day": r["day"], "count": r["count"], "malicious": r["malicious"]} for r in cur.fetchall()]
+        by_day = [
+            {
+                "day": r["day"],
+                "count": r["count"],
+                "malicious": r["malicious"],
+                "safe": r["safe"],
+                "suspicious": r["suspicious"],
+            }
+            for r in cur.fetchall()
+        ]
 
         cur.execute("SELECT AVG(risk_score) as avg_risk FROM scans")
         avg_risk = cur.fetchone()["avg_risk"] or 0
+
+        cur.execute("""
+            SELECT COUNT(*) as count
+            FROM scans
+            WHERE verdict = 'malicious' AND risk_score >= 80
+        """)
+        critical_count = cur.fetchone()["count"]
+
+        cur.execute("SELECT COUNT(DISTINCT target) as count FROM scans")
+        distinct_targets = cur.fetchone()["count"]
+
+        vulnerability_findings = 0
+        cur.execute("SELECT findings_json FROM scans WHERE scan_type = 'website'")
+        for row in cur.fetchall():
+            try:
+                findings = json.loads(row["findings_json"] or "[]")
+            except (TypeError, ValueError):
+                continue
+            if isinstance(findings, list):
+                vulnerability_findings += len(findings)
+
+        cur.execute("""
+            SELECT domain, ssl_valid, security_score
+            FROM website_scans
+            ORDER BY created_at DESC, id DESC
+            LIMIT 1
+        """)
+        latest = cur.fetchone()
 
         return {
             "total_scans": total,
@@ -132,6 +246,12 @@ def get_stats():
             "by_type": by_type,
             "by_day": list(reversed(by_day)),
             "avg_risk_score": round(avg_risk, 1),
+            "critical_count": critical_count,
+            "vulnerability_findings": vulnerability_findings,
+            "distinct_targets": distinct_targets,
+            "latest_ssl_valid": bool(latest["ssl_valid"]) if latest else None,
+            "latest_ssl_domain": latest["domain"] if latest else None,
+            "latest_security_score": latest["security_score"] if latest else None,
         }
 
 

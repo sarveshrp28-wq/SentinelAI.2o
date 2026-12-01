@@ -1,60 +1,63 @@
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
+import { ChartTooltip, SectionCard } from './ui'
 import { Icons } from './icons'
 
-const COLORS = { safe: '#34D399', suspicious: '#FBBF24', malicious: '#F87171' }
-
-const tooltipStyle = {
-  backgroundColor: '#131E36',
-  border: '1px solid rgba(148,163,184,0.38)',
-  borderRadius: 10,
-  fontSize: 12,
-  color: '#E2E8F0',
-  boxShadow: '0 12px 30px -12px rgba(0,0,0,0.6)'
+const COLORS = {
+  Safe: 'rgb(var(--safe))',
+  Suspicious: 'rgb(var(--suspicious))',
+  Malicious: 'rgb(var(--malicious))'
 }
 
-export default function VerdictBreakdown({ byVerdict = {} }) {
-  const data = Object.entries(byVerdict).map(([name, value]) => ({
-    name: name.charAt(0).toUpperCase() + name.slice(1),
-    value
-  }))
+const FALLBACK = 'rgb(var(--slate-500))'
+
+export default function VerdictBreakdown({ byVerdict = {}, total = 0 }) {
+  const data = Object.entries(byVerdict)
+    .filter(([, value]) => Number(value) > 0)
+    .map(([name, value]) => ({
+      name: name.charAt(0).toUpperCase() + name.slice(1),
+      value: Number(value)
+    }))
 
   return (
-    <div className="card p-5 flex flex-col items-center h-full">
-      <div className="flex items-center gap-2.5 mb-4 self-start">
-        <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-panel-alt border border-line text-slate-300">
-          <Icons.dashboard className="w-4 h-4" />
-        </span>
-        <div>
-          <h3 className="text-sm font-semibold text-white leading-tight">Verdict Breakdown</h3>
-          <p className="text-[11px] text-slate-400">Safe vs. suspicious vs. malicious</p>
-        </div>
-      </div>
+    <SectionCard title="Verdict Breakdown" icon={Icons.dashboard} subtitle="Safe vs. suspicious vs. malicious" className="h-full">
       {data.length === 0 ? (
-        <div className="h-[250px] flex items-center justify-center">
-          <p className="muted">No data yet.</p>
+        <div className="flex h-[280px] items-center justify-center">
+          <p className="muted">No results yet.</p>
         </div>
       ) : (
         <>
-          <ResponsiveContainer width="100%" height={240}>
-            <PieChart>
-              <Pie data={data} innerRadius={62} outerRadius={88} dataKey="value" paddingAngle={3} cornerRadius={4}>
-                {data.map((entry) => (
-                  <Cell key={entry.name} fill={COLORS[entry.name.toLowerCase()] || '#94a3b8'} />
-                ))}
-              </Pie>
-              <Tooltip contentStyle={tooltipStyle} />
-            </PieChart>
-          </ResponsiveContainer>
-          <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 mt-2 text-xs text-slate-400">
-            {data.map((entry) => (
-              <div key={entry.name} className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: COLORS[entry.name.toLowerCase()] || '#94a3b8' }} />
-                {entry.name} <span className="text-slate-200 font-semibold">{entry.value}</span>
-              </div>
-            ))}
+          <div className="relative h-[220px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={data} innerRadius={66} outerRadius={90} dataKey="value" paddingAngle={3} cornerRadius={5} stroke="none">
+                  {data.map((entry) => (
+                    <Cell key={entry.name} fill={COLORS[entry.name] || FALLBACK} />
+                  ))}
+                </Pie>
+                <Tooltip content={<ChartTooltip />} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <p className="text-2xl font-bold text-strong">{total || data.reduce((sum, item) => sum + item.value, 0)}</p>
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Scans</p>
+            </div>
+          </div>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {['Safe', 'Suspicious', 'Malicious'].map((name) => {
+              const item = data.find((entry) => entry.name === name)
+              return (
+                <div key={name} className="rounded-lg border border-line/60 bg-panel-alt/40 p-2 text-center">
+                  <div className="mx-auto mb-1 flex items-center justify-center gap-1.5 text-[10px] text-slate-500">
+                    <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: COLORS[name] }} />
+                    {name}
+                  </div>
+                  <p className="text-sm font-bold text-strong">{item?.value || 0}</p>
+                </div>
+              )
+            })}
           </div>
         </>
       )}
-    </div>
+    </SectionCard>
   )
 }

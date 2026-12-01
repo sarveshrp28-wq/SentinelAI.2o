@@ -6,13 +6,23 @@ Every finding is a (rule_id, description, weight) tuple so the AI
 Copilot can explain *exactly* why a verdict was reached.
 """
 
+import queue
 import re
 import socket
 import ssl
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from functools import lru_cache
 from urllib.parse import urlparse
 
 import requests
+
+try:
+    import dns.resolver
+    HAS_DNS = True
+except ImportError:
+    HAS_DNS = False
 
 try:
     import tldextract
@@ -49,6 +59,76 @@ CREDENTIAL_HARVEST_PATHS = [
     "confirm", "password", "wp-admin", "webscr",
 ]
 
+CREDENTIAL_REQUEST_RE = re.compile(
+    r"\b(confirm|verify|reset|enter|provide|send|share|update|submit)\b.{0,60}"
+    r"\b(password|credentials?|login details?|sign[- ]?in details?)\b|"
+    r"\b(password|credentials?|login details?)\b.{0,40}\b(required|needed|expired|invalid)\b",
+    re.IGNORECASE,
+)
+OTP_REQUEST_RE = re.compile(
+    r"\b(otp|one[- ]?time (password|code|passcode)|verification code|security code|auth(entication)? code)\b",
+    re.IGNORECASE,
+)
+ACCOUNT_THREAT_RE = re.compile(
+    r"\b(account|profile|access)\b.{0,50}\b(suspend(ed)?|locked|restricted|closed|deactivat(ed|ion)?|disabled|terminated)\b|"
+    r"\b(unusual activity|suspicious activity|unauthorized access)\b",
+    re.IGNORECASE,
+)
+FINANCIAL_FRAUD_RE = re.compile(
+    r"\b(wire transfer|bank details?|routing number|iban|gift card|bitcoin|crypto(wallet|currency)?|"
+    r"invoice|payment confirmation|refund|tax payment|payment due|credit card number|cvv)\b",
+    re.IGNORECASE,
+)
+SOCIAL_ENGINEERING_RE = re.compile(
+    r"\b(act now|do not (share|tell|reply)|confidential|as soon as possible|click (here|the link)|"
+    r"follow the link|reply to this|forward this|do not ignore)\b",
+    re.IGNORECASE,
+)
+AUTHORITY_IMPERSONATION_RE = re.compile(
+    r"\b(ceo|chief executive|it department|support team|legal action|government agency|irs|police)\b",
+    re.IGNORECASE,
+)
+
+
+def severity_for_score(score: int) -> str:
+    if score >= 75:
+        return "critical"
+    if score >= 60:
+        return "high"
+    if score >= 25:
+        return "medium"
+    return "low"
+
+
+def classify_findings(findings: list, verdict: str) -> str:
+    rules = {f.get("rule") for f in findings}
+    if rules & {"credential_request", "otp_request", "sensitive_data_request"}:
+        return "Credential harvesting"
+    if rules & {"financial_fraud"}:
+        return "Financial fraud"
+    if rules & {"brand_impersonation", "authority_impersonation"}:
+        return "Brand or authority impersonation"
+    if rules & {"malicious_redirect", "embedded_link_risk", "suspicious_domain", "url_shortener"}:
+        return "Malicious or cloaked link"
+    if rules & {"urgency_language", "social_engineering", "prize_bait", "generic_greeting"}:
+        return "Phishing / social engineering"
+    if verdict == "safe":
+        return "No active threat classification"
+    return "Suspicious content"
+
+
+def redirect_crosses_domain(result: dict) -> str | None:
+    chain = result.get("redirect_chain") or []
+    if len(chain) < 2:
+        return None
+    first = urlparse(chain[0].get("url", "")).hostname or ""
+    last = urlparse(chain[-1].get("url", "")).hostname or ""
+    if not first or not last or chain[-1].get("code") == 0:
+        return None
+    if _registered_domain(first) != _registered_domain(last):
+        return f"{first} → {last}"
+    return None
+
 
 def _registered_domain(hostname: str) -> str:
     if HAS_TLDEXTRACT:
@@ -58,17 +138,46 @@ def _registered_domain(hostname: str) -> str:
     return ".".join(parts[-2:]) if len(parts) >= 2 else hostname.lower()
 
 
-def resolve_ip(hostname: str) -> str:
+def _socket_resolve(hostname: str) -> str:
+    result = queue.Queue(maxsize=1)
+
+    def worker():
+        try:
+            result.put(socket.gethostbyname(hostname))
+        except Exception:
+            result.put("Unknown")
+
+    thread = threading.Thread(target=worker, daemon=True)
+    thread.start()
+    thread.join(2)
     try:
-        return socket.gethostbyname(hostname)
-    except Exception:
+        return result.get_nowait()
+    except queue.Empty:
         return "Unknown"
 
 
-def check_ssl_for_host(hostname: str) -> dict:
+@lru_cache(maxsize=512)
+def resolve_ip(hostname: str) -> str:
+    if not hostname:
+        return "Unknown"
+    if HAS_DNS:
+        try:
+            answers = dns.resolver.resolve(hostname, "A", lifetime=2)
+            if answers:
+                return answers[0].to_text()
+        except Exception:
+            return "Unknown"
+    return _socket_resolve(hostname)
+
+
+def check_ssl_for_host(hostname: str, ip_address: str | None = None) -> dict:
+    invalid = {"valid": False, "issuer": "N/A", "expires": "N/A"}
+    ip_address = ip_address or resolve_ip(hostname)
+    if ip_address == "Unknown":
+        return invalid
     try:
         ctx = ssl.create_default_context()
-        with socket.create_connection((hostname, 443), timeout=Config.REQUEST_TIMEOUT) as sock:
+        with socket.create_connection((ip_address, 443), timeout=Config.REQUEST_TIMEOUT) as sock:
             with ctx.wrap_socket(sock, server_hostname=hostname) as ssock:
                 cert = ssock.getpeercert()
                 issuer = dict(x[0] for x in cert.get("issuer", []))
@@ -82,17 +191,25 @@ def check_ssl_for_host(hostname: str) -> dict:
                     "days_until_expiry": days_left,
                 }
     except Exception:
-        return {"valid": False, "issuer": "N/A", "expires": "N/A"}
+        return invalid
 
 
-def follow_redirects(url: str) -> list:
+def follow_redirects(url: str, ip_address: str | None = None) -> list:
     try:
-        resp = requests.get(url, timeout=Config.REQUEST_TIMEOUT, allow_redirects=True)
+        if ip_address == "Unknown":
+            return [{"url": url, "code": 0}]
+        resp = requests.get(
+            url,
+            timeout=(2, min(4, Config.REQUEST_TIMEOUT)),
+            allow_redirects=True,
+            stream=True,
+        )
         chain = []
         if resp.history:
             for r in resp.history:
                 chain.append({"url": r.url, "code": r.status_code})
         chain.append({"url": resp.url, "code": resp.status_code})
+        resp.close()
         return chain
     except Exception:
         return [{"url": url, "code": 0}]
@@ -205,25 +322,21 @@ def analyze_url(raw_url: str) -> dict:
         verdict = "safe"
 
     ip_address = resolve_ip(hostname)
-    ssl_info = check_ssl_for_host(hostname)
-    redirects = follow_redirects(raw_url)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        ssl_future = executor.submit(check_ssl_for_host, hostname, ip_address)
+        redirect_future = executor.submit(follow_redirects, raw_url, ip_address)
+        ssl_info = ssl_future.result()
+        redirects = redirect_future.result()
 
-    # Build reasons list
-    reasons = []
-    if parsed.scheme == "https":
-        reasons.append("Uses HTTPS encryption")
-    if ssl_info.get("valid"):
-        reasons.append(f"Valid SSL certificate ({ssl_info.get('issuer', 'Unknown')})")
-    if tld not in SUSPICIOUS_TLDS:
-        reasons.append("Domain uses a standard top-level domain")
-    if not any(f.get("rule") == "brand_impersonation" for f in findings):
-        reasons.append("No brand impersonation detected")
-    if not any(f.get("rule") == "url_shortener" for f in findings):
-        reasons.append("No URL shortener cloaking")
-    if not any(f.get("rule") == "ip_as_host" for f in findings):
-        reasons.append("Uses a proper domain name (not raw IP)")
-    if len(re.findall(r"^\d{1,3}(\.\d{1,3}){3}$", hostname)) == 0:
-        reasons.append("Domain has a registered name")
+    reasons = [f["detail"] for f in findings[:5]]
+    if not reasons:
+        reasons.append("No phishing, impersonation or suspicious-domain indicators were detected")
+        if parsed.scheme == "https":
+            reasons.append("Uses HTTPS encryption")
+        if ssl_info.get("valid"):
+            reasons.append(f"Valid SSL certificate ({ssl_info.get('issuer', 'Unknown')})")
+        if tld not in SUSPICIOUS_TLDS:
+            reasons.append("Domain uses a standard top-level domain")
 
     # Risk breakdown
     phishing_risk = sum(f["weight"] for f in findings if f.get("rule") in (
@@ -248,6 +361,8 @@ def analyze_url(raw_url: str) -> dict:
         "risk_score": risk_score,
         "confidence_score": confidence_score,
         "verdict": verdict,
+        "severity": severity_for_score(risk_score),
+        "threat_classification": classify_findings(findings, verdict),
         "reasons": reasons[:6],
         "risk_breakdown": {
             "phishing": min(100, phishing_risk),
@@ -258,10 +373,6 @@ def analyze_url(raw_url: str) -> dict:
 
 
 def analyze_email_or_message(text: str) -> dict:
-    """
-    Analyzes raw email/message body text for phishing / social-engineering
-    signals. Also extracts and scores any embedded URLs.
-    """
     findings = []
     lower = text.lower()
 
@@ -278,22 +389,87 @@ def analyze_email_or_message(text: str) -> dict:
 
     if re.search(r"(win|won|prize|lottery|claim your|free gift|congratulations)", lower):
         findings.append({"rule": "prize_bait", "weight": 20,
-            "detail": "Contains 'prize/lottery/free gift' bait language, a "
+            "detail": "Contains prize, lottery or free-gift bait language, a "
                       "classic social-engineering hook."})
 
-    if re.search(r"(bank account|social security|ssn|credit card number|otp|one[- ]time password|cvv)", lower):
+    if re.search(r"(bank account|social security|ssn|credit card number|cvv)", lower):
         findings.append({"rule": "sensitive_data_request", "weight": 30,
             "detail": "Directly requests sensitive personal or financial "
                       "information, which legitimate organizations rarely do by "
                       "email/message."})
 
+    if CREDENTIAL_REQUEST_RE.search(text):
+        findings.append({"rule": "credential_request", "weight": 25,
+            "detail": "Asks the recipient to confirm, reset or provide a password "
+                      "or login credentials — a common credential-harvesting lure."})
+
+    otp_hits = OTP_REQUEST_RE.findall(text)
+    if otp_hits:
+        findings.append({"rule": "otp_request", "weight": 25,
+            "detail": "References a one-time password, verification code or "
+                      "security code, which attackers commonly try to intercept."})
+
+    if ACCOUNT_THREAT_RE.search(text):
+        findings.append({"rule": "account_threat", "weight": 20,
+            "detail": "Claims the account is suspended, locked, restricted or "
+                      "has unusual activity to create fear and force immediate action."})
+
+    if FINANCIAL_FRAUD_RE.search(text):
+        findings.append({"rule": "financial_fraud", "weight": 20,
+            "detail": "Contains financial-fraud indicators such as wire transfers, "
+                      "bank details, gift cards, crypto wallets or invoice payments."})
+
+    if SOCIAL_ENGINEERING_RE.search(text):
+        findings.append({"rule": "social_engineering", "weight": 10,
+            "detail": "Uses pressure or secrecy language such as 'act now', "
+                      "'click here', 'confidential' or 'do not share'."})
+
+    brand_hits = [brand for brand in BRAND_KEYWORDS if re.search(rf"\b{re.escape(brand)}\b", lower)]
+    suspicious_context = re.search(
+        r"(account|password|verify|login|secure|suspend|locked|urgent|click|refund|payment)", lower
+    )
+    if brand_hits and suspicious_context:
+        findings.append({"rule": "brand_impersonation", "weight": 15,
+            "detail": f"References trusted brand names ({', '.join(brand_hits[:3])}) "
+                      "alongside account or payment language without a verifiable sender domain."})
+
+    if AUTHORITY_IMPERSONATION_RE.search(text) and re.search(r"(verify|provide|send|click|confirm|pay)", lower):
+        findings.append({"rule": "authority_impersonation", "weight": 15,
+            "detail": "Invokes authority figures or departments (CEO, IT, legal, "
+                      "government) while requesting an action, a common pretext tactic."})
+
     urls = re.findall(r"https?://[^\s\"'<>]+|www\.[^\s\"'<>]+", text)
-    url_results = [analyze_url(u) for u in urls[:5]]
+    unique_urls = list(dict.fromkeys(urls))[:5]
+    url_results = []
+    if unique_urls:
+        with ThreadPoolExecutor(max_workers=min(5, len(unique_urls))) as executor:
+            url_results = list(executor.map(analyze_url, unique_urls))
+
     if url_results:
         max_url_risk = max(r["risk_score"] for r in url_results)
         findings.append({"rule": "embedded_link_risk", "weight": min(30, max_url_risk // 3),
             "detail": f"Contains {len(urls)} embedded link(s); the riskiest scored "
                       f"{max_url_risk}/100 on its own analysis."})
+
+        suspicious_details = []
+        for url_result in url_results:
+            for url_finding in url_result.get("findings", []):
+                if url_finding.get("rule") in {
+                    "suspicious_tld", "url_shortener", "brand_impersonation",
+                    "punycode_domain", "ip_as_host", "at_symbol_trick"
+                }:
+                    host = url_result.get("hostname") or url_result.get("target", "unknown")
+                    suspicious_details.append(f"{url_finding['rule']} ({host})")
+        if suspicious_details:
+            findings.append({"rule": "suspicious_domain", "weight": 15,
+                "detail": "Embedded links use suspicious domains or cloaking: "
+                          + ", ".join(sorted(set(suspicious_details))[:3]) + "."})
+
+        redirects = [value for value in (redirect_crosses_domain(r) for r in url_results) if value]
+        if redirects:
+            findings.append({"rule": "malicious_redirect", "weight": 15,
+                "detail": "Embedded link(s) redirect across domains: "
+                          + ", ".join(redirects[:2]) + "."})
 
     risk_score = min(100, sum(f["weight"] for f in findings))
     confidence_score = min(95, 55 + len(findings) * 8) if findings else 65
@@ -305,11 +481,36 @@ def analyze_email_or_message(text: str) -> dict:
     else:
         verdict = "safe"
 
+    reasons = [f["detail"] for f in findings[:6]]
+    if not reasons:
+        reasons.append("No urgency, credential, financial or suspicious-link signals were detected")
+
+    phishing_weight = sum(f["weight"] for f in findings if f["rule"] in {
+        "brand_impersonation", "authority_impersonation", "credential_request",
+        "otp_request", "sensitive_data_request", "embedded_link_risk"
+    })
+    malware_weight = sum(f["weight"] for f in findings if f["rule"] in {
+        "suspicious_domain", "malicious_redirect"
+    })
+    reputation_weight = sum(f["weight"] for f in findings if f["rule"] in {
+        "generic_greeting", "social_engineering", "urgency_language", "prize_bait", "account_threat"
+    }) // 2
+
     return {
         "target": text[:200],
+        "content_length": len(text),
+        "embedded_url_count": len(url_results),
         "findings": findings,
         "embedded_urls": url_results,
         "risk_score": risk_score,
         "confidence_score": confidence_score,
         "verdict": verdict,
+        "severity": severity_for_score(risk_score),
+        "threat_classification": classify_findings(findings, verdict),
+        "reasons": reasons,
+        "risk_breakdown": {
+            "phishing": min(100, phishing_weight),
+            "malware": min(100, malware_weight),
+            "reputation": min(100, reputation_weight),
+        },
     }

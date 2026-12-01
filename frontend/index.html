@@ -4,13 +4,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="theme-color" content="#0B1120" />
+    <meta name="theme-color" id="theme-color" content="#080c13" />
     <meta name="description" content="Safe Link Sentinel - AI-powered threat intelligence and URL/email/QR security scanning platform." />
     <meta property="og:title" content="Safe Link Sentinel" />
     <meta property="og:description" content="AI-powered threat intelligence and security scanning platform." />
     <meta property="og:type" content="website" />
-    <meta name="color-scheme" content="dark" />
     <title>Safe Link Sentinel</title>
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('sls-theme');
+          var theme = stored === 'light' ? 'light' : 'dark';
+          document.documentElement.setAttribute('data-theme', theme);
+          document.getElementById('theme-color').setAttribute('content', theme === 'light' ? '#f4f7fb' : '#080c13');
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">

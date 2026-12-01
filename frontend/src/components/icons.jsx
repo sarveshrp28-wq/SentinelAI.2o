@@ -12,10 +12,6 @@ function Icon({ children, ...rest }) {
   return <svg {...base} {...rest}>{children}</svg>
 }
 
-/* ---------------------------------------------------------------
-   Safe Link Sentinel brand mark — compact security logo.
-   Shield (with subtle inner accent line for depth) + link chain.
-   --------------------------------------------------------------- */
 export function ShieldLink({ className = 'w-9 h-9' }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
@@ -35,10 +31,6 @@ export function ShieldLink({ className = 'w-9 h-9' }) {
   )
 }
 
-/* ---------------------------------------------------------------
-   Threat Scanner mark — shield family, scanning reticle inside.
-   Visually related to the brand mark but clearly distinct.
-   --------------------------------------------------------------- */
 export function ScannerMark({ className = 'w-9 h-9' }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
@@ -93,14 +85,40 @@ export const Icons = {
   refresh: () => <Icon><path d="M20 11a8 8 0 0 0-15-3m-1 3V5m0 6h6" /><path d="M4 13a8 8 0 0 0 15 3m1-3v6m0-6h-6" /></Icon>,
   lock: () => <Icon><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></Icon>,
   database: () => <Icon><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5" /><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" /></Icon>,
-  pulse: () => <Icon><path d="M2 12h4l3-8 6 16 3-8h4" /></Icon>
+  pulse: () => <Icon><path d="M2 12h4l3-8 6 16 3-8h4" /></Icon>,
+  search: () => <Icon><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></Icon>,
+  bell: () => <Icon><path d="M18 9a6 6 0 0 0-12 0c0 6-2 7-2 7h16s-2-1-2-7Z" /><path d="M10 20a2 2 0 0 0 4 0" /></Icon>,
+  sun: () => <Icon><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></Icon>,
+  moon: () => <Icon><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" /></Icon>,
+  menu: () => <Icon><path d="M4 6h16M4 12h16M4 18h16" /></Icon>,
+  chevronDown: () => <Icon><path d="m6 9 6 6 6-6" /></Icon>,
+  chevronRight: () => <Icon><path d="m9 6 6 6-6 6" /></Icon>,
+  user: () => <Icon><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></Icon>,
+  help: () => <Icon><circle cx="12" cy="12" r="9" /><path d="M9.6 9a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .9-1 1.7v.3" /><circle cx="12" cy="16.5" r="0.5" fill="currentColor" /></Icon>,
+  server: () => <Icon><rect x="3" y="4" width="18" height="7" rx="2" /><rect x="3" y="13" width="18" height="7" rx="2" /><path d="M7 7.5h.01M7 16.5h.01" /></Icon>,
+  wifi: () => <Icon><path d="M2.5 9a15 15 0 0 1 19 0M5.5 12.5a10 10 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0" /><circle cx="12" cy="19.5" r="0.5" fill="currentColor" /></Icon>,
+  bug: () => <Icon><rect x="7" y="8" width="10" height="12" rx="5" /><path d="M9 8a3 3 0 0 1 6 0M3 12h4m10 0h4M4 18l3-2m13 2-3-2M12 8v12" /></Icon>,
+  filter: () => <Icon><path d="M4 5h16l-6 7v6l-4 2v-8L4 5Z" /></Icon>,
+  close: () => <Icon><path d="m6 6 12 12M18 6 6 18" /></Icon>,
+  external: () => <Icon><path d="M14 4h6v6M20 4l-9 9" /><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" /></Icon>,
+  clock: () => <Icon><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Icon>,
+  layers: () => <Icon><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 13 9 5 9-5" /></Icon>,
+  terminal: () => <Icon><rect x="3" y="4" width="18" height="16" rx="2" /><path d="m7 9 3 3-3 3m6 0h4" /></Icon>,
+  fileCheck: () => <Icon><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" /><path d="M14 3v5h5m-9 7 2 2 4-4" /></Icon>,
+  cloud: () => <Icon><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 11a3.5 3.5 0 0 1 .5 7H7Z" /></Icon>,
+  monitor: () => <Icon><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8 21h8m-4-4v4" /></Icon>,
+  lockCheck: () => <Icon><rect x="4" y="10" width="16" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3m-5 5 1.5 1.5L15 13" /></Icon>,
+  activity: () => <Icon><path d="M3 12h4l3-7 4 14 3-7h4" /></Icon>
 }
 
 export function StatusDot({ status = 'safe', className = '' }) {
   const map = {
     safe: 'bg-safe',
+    operational: 'bg-safe',
     suspicious: 'bg-suspicious',
-    malicious: 'bg-malicious'
+    degraded: 'bg-suspicious',
+    malicious: 'bg-malicious',
+    unavailable: 'bg-slate-500'
   }
   return <span className={`inline-block w-2 h-2 rounded-full ${map[status] || 'bg-slate-500'} ${className}`} />
 }
